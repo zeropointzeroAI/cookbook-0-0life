@@ -1,11 +1,12 @@
 import { supabase } from './supabase.js'
 
 // 列表卡片需要的字段
-const CARD = `id, type, status, title, summary, cover_url, featured, byline, published_at, created_at,
-  author:profiles(id, display_name, avatar_url),
-  recipe_details(minutes, difficulty, servings, cuisine),
-  product_details(price, currency, brand, rating, platform, affiliate_url),
+const BASE = `id, type, status, title, summary, cover_url, featured, byline, published_at, created_at,
+  author:profiles!items_author_id_fkey(id, display_name, avatar_url),
   item_categories(category:categories(id, type, slug, name))`
+const CARD = `${BASE},
+  recipe_details(minutes, difficulty, servings, cuisine),
+  product_details(price, currency, brand, rating, platform, affiliate_url)`
 
 const one = (x) => (Array.isArray(x) ? x[0] : x) ?? null
 
@@ -36,7 +37,7 @@ export async function listItems({ type, featured, category, limit = 60 } = {}) {
 }
 
 export async function getItem(id) {
-  const row = await run(supabase.from('items').select(`${CARD}, recipe_details(*), product_details(*)`).eq('id', id).maybeSingle())
+  const row = await run(supabase.from('items').select(`${BASE}, recipe_details(*), product_details(*)`).eq('id', id).maybeSingle())
   return normalize(row)
 }
 
