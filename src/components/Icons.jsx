@@ -15,3 +15,17 @@ export const GoogleIcon = (p) => (
     <path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z" />
   </svg>
 )
+export const VerifiedIcon = (p) => <svg {...base} width={18} height={18} {...p}><path d="M12 2.5 14.6 4l3 .2.9 2.9 2.2 2-.9 2.9.9 2.9-2.2 2-.9 2.9-3 .2L12 21.5 9.4 20l-3-.2-.9-2.9-2.2-2 .9-2.9-.9-2.9 2.2-2 .9-2.9 3-.2z" /><path d="m8.5 12 2.4 2.4 4.6-4.8" /></svg>
+export const StarIcon = ({ filled = true, ...p }) => <svg {...base} {...p}><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z" fill={filled ? 'currentColor' : 'none'} /></svg>
+export const PrinterIcon = (p) => <svg {...base} {...p}><path d="M7 9V3h10v6M7 17H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2" /><rect x="7" y="14" width="10" height="7" rx="1" /></svg>
+export const DownloadIcon = (p) => <svg {...base} {...p}><path d="M12 4v11m0 0-4-4m4 4 4-4M4 20h16" /></svg>
+export const BookmarkIcon = ({ filled, ...p }) => <svg {...base} {...p}><path d="M6 3h12v18l-6-4-6 4z" fill={filled ? 'currentColor' : 'none'} /></svg>
+export const PencilIcon = (p) => <svg {...base} {...p}><path d="M4 20h4L19 9l-4-4L4 16z" /><path d="m13.5 6.5 4 4" /></svg>
+export const ChevronLeft = (p) => <svg {...base} {...p}><path d="m15 6-6 6 6 6" /></svg>
+export const ChevronRight = (p) => <svg {...base} {...p}><path d="m9 6 6 6-6 6" /></svg>
+export const MinusIcon = (p) => <svg {...base} {...p}><path d="M5 12h14" /></svg>
+export const PlusIcon = (p) => <svg {...base} {...p}><path d="M12 5v14M5 12h14" /></svg>
+export const ExternalIcon = (p) => <svg {...base} {...p}><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" /></svg>
+export const TrashIcon = (p) => <svg {...base} {...p}><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" /></svg>
+export const ArrowUpIcon = (p) => <svg {...base} {...p}><path d="M12 19V5m0 0-6 6m6-6 6 6" /></svg>
+export const ArrowDownIcon = (p) => <svg {...base} {...p}><path d="M12 5v14m0 0-6-6m6 6 6-6" /></svg>

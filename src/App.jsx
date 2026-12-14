@@ -1,4 +1,5 @@
-import { HashRouter, Route, Routes } from 'react-router-dom'
+import { useEffect } from 'react'
+import { HashRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { I18nProvider, useI18n } from './lib/i18n.jsx'
 import { AuthProvider } from './lib/auth.jsx'
 import { isConfigured } from './config.js'
@@ -6,6 +7,11 @@ import Header from './components/Header.jsx'
 import Home from './pages/Home.jsx'
 import Login from './pages/Login.jsx'
 import Admin from './pages/Admin.jsx'
+import Browse from './pages/Browse.jsx'
+import RecipeDetail from './pages/RecipeDetail.jsx'
+import ProductDetail from './pages/ProductDetail.jsx'
+import IngredientPage from './pages/IngredientPage.jsx'
+import Shelf from './pages/Shelf.jsx'
 
 function SetupBanner() {
   const { t } = useI18n()
@@ -28,18 +34,30 @@ function Soon({ title }) {
   )
 }
 
+function ScrollTop() {
+  const { pathname } = useLocation()
+  useEffect(() => { window.scrollTo(0, 0) }, [pathname])
+  return null
+}
+
 function Shell() {
   const { t } = useI18n()
   return (
     <>
       <SetupBanner />
+      <ScrollTop />
       <Header />
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/login" element={<Login />} />
         <Route path="/admin" element={<Admin />} />
-        <Route path="/recipes/*" element={<Soon title={t('nav.recipes')} />} />
-        <Route path="/shelf" element={<Soon title={t('nav.shelf')} />} />
+        <Route path="/recipes" element={<Browse type="recipe" />} />
+        <Route path="/recipes/new" element={<Soon title={t('home.add')} />} />
+        <Route path="/recipes/:id" element={<RecipeDetail />} />
+        <Route path="/products" element={<Browse type="product" />} />
+        <Route path="/products/:id" element={<ProductDetail />} />
+        <Route path="/ingredients/:id" element={<IngredientPage />} />
+        <Route path="/shelf" element={<Shelf />} />
         <Route path="*" element={<Soon title="404" />} />
       </Routes>
     </>

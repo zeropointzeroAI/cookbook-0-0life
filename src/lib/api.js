@@ -1,0 +1,108 @@
+import { supabase } from './supabase.js'
+
+// 列表卡片需要的字段
+const CARD = `id, type, title, summary, cover_url, featured, byline, published_at, created_at,
+  author:profiles(id, display_name, avatar_url),
+  recipe_details(minutes, difficulty, servings, cuisine),
+  product_details(price, currency, brand, rating, platform, affiliate_url),
+  item_categories(category:categories(id, type, slug, name))`
+
+const one = (x) => (Array.isArray(x) ? x[0] : x) ?? null
+
+export function normalize(row) {
+  if (!row) return row
+  return {
+    ...row,
+    recipe: one(row.recipe_details),
+    product: one(row.product_details),
+    categories: (row.item_categories ?? []).map((c) => c.category).filter(Boolean),
+  }
+}
+
+async function run(q) {
+  const { data, error } = await q
+  if (error) throw error
+  return data
+}
+
+export async function listItems({ type, featured, category, limit = 60 } = {}) {
+  if (!supabase) return []
+  let q = supabase.from('items').select(CARD)
+    .eq('status', 'published').order('featured', { ascending: false }).order('published_at', { ascending: false }).limit(limit)
+  if (type) q = q.eq('type', type)
+  if (featured) q = q.eq('featured', true)
+  const rows = (await run(q)).map(normalize)
+  return category ? rows.filter((r) => r.categories.some((c) => c.slug === category)) : rows
+}
+
+export async function getItem(id) {
+  const row = await run(supabase.from('items').select(`${CARD}, recipe_details(*), product_details(*)`).eq('id', id).maybeSingle())
+  return normalize(row)
+}
+
+export async function getLinkedProducts(itemId) {
+  const rows = await run(supabase.from('item_links').select(`role, note, position, product:items!item_links_to_item_fkey(${CARD})`).eq('from_item', itemId).order('position'))
+  return rows.filter((r) => r.product).map((r) => ({ ...r, product: normalize(r.product) }))
+}
+
+export async function getRecipesUsing(productId) {
+  const rows = await run(supabase.from('item_links').select(`recipe:items!item_links_from_item_fkey(${CARD})`).eq('to_item', productId))
+  return rows.map((r) => normalize(r.recipe)).filter(Boolean)
+}
+
+export async function getIngredientLinks(lines) {
+  if (!lines?.length) return new Map()
+  const rows = await run(supabase.rpc('ingredient_links', { _lines: lines }))
+  return new Map(rows.map((r) => [r.idx - 1, r.id]))
+}
+
+export async function getIngredient(id) {
+  const [ingredient, ranking] = await Promise.all([
+    run(supabase.from('ingredients').select('*, group:ingredient_groups(name)').eq('id', id).maybeSingle()),
+    run(supabase.from('ingredient_products').select(`position, package_grams, sales_count, product:items(${CARD})`).eq('ingredient_id', id)),
+  ])
+  return { ingredient, ranking: ranking.filter((r) => r.product).map((r) => ({ ...r, product: normalize(r.product) })) }
+}
+
+export async function listCategories(type) {
+  return run(supabase.from('categories').select('*').eq('type', type).order('sort_order'))
+}
+
+export async function getSetting(key) {
+  const row = await run(supabase.from('site_settings').select('value').eq('key', key).maybeSingle())
+  return row?.value ?? null
+}
+
+export async function listHeroSlides({ all = false } = {}) {
+  let q = supabase.from('hero_slides').select('*').order('sort_order')
+  if (!all) q = q.eq('is_active', true)
+  return run(q)
+}
+
+// 收藏与评分
+export async function getMyBookmark(itemId, userId) {
+  if (!userId) return false
+  const row = await run(supabase.from('bookmarks').select('item_id').eq('item_id', itemId).eq('user_id', userId).maybeSingle())
+  return Boolean(row)
+}
+export const setBookmark = (itemId, on) =>
+  on ? run(supabase.from('bookmarks').insert({ item_id: itemId })) : run(supabase.from('bookmarks').delete().eq('item_id', itemId))
+
+export async function getRatings(itemId, userId) {
+  const rows = await run(supabase.from('ratings').select('user_id, stars').eq('item_id', itemId))
+  const avg = rows.length ? rows.reduce((s, r) => s + r.stars, 0) / rows.length : 0
+  return { avg, count: rows.length, mine: rows.find((r) => r.user_id === userId)?.stars ?? 0 }
+}
+export const rate = (itemId, stars) => run(supabase.from('ratings').upsert({ item_id: itemId, stars }, { onConflict: 'user_id,item_id' }))
+
+// 图片上传到 media/<用户id>/...
+export async function uploadImage(file, userId, folder = 'uploads') {
+  const ext = (file.name?.split('.').pop() || 'jpg').toLowerCase()
+  const path = `${userId}/${folder}/${crypto.randomUUID()}.${ext}`
+  const { error } = await supabase.storage.from('media').upload(path, file, { contentType: file.type, upsert: false })
+  if (error) throw error
+  return supabase.storage.from('media').getPublicUrl(path).data.publicUrl
+}
+
+// 相对路径的图片（如 img/xx.jpg）补上站点前缀
+export const imgUrl = (u) => (!u ? null : /^(https?:|data:|blob:)/.test(u) ? u : `${import.meta.env.BASE_URL}${u.replace(/^\//, '')}`)

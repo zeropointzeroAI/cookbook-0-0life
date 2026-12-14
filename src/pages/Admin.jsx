@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
+import { useLocation } from 'react-router-dom'
+import HeroEditor from '../components/HeroEditor.jsx'
 import { useI18n } from '../lib/i18n.jsx'
 import { useAuth } from '../lib/auth.jsx'
 import { supabase } from '../lib/supabase.js'
@@ -12,6 +14,8 @@ export default function Admin() {
   const [error, setError] = useState('')
   const [email, setEmail] = useState('')
   const [busy, setBusy] = useState(false)
+  const loc = useLocation()
+  useEffect(() => { if (loc.hash && ready) setTimeout(() => document.getElementById(loc.hash.slice(1))?.scrollIntoView({ behavior: 'smooth' }), 300) }, [loc.hash, ready])
 
   const load = useCallback(async () => {
     const { data, error } = await supabase.rpc('admin_list_members')
@@ -39,7 +43,12 @@ export default function Admin() {
     <main className="max-w-5xl mx-auto px-4 sm:px-8 py-10 sm:py-16">
       <h1 className="font-serif text-4xl sm:text-5xl">{t('admin.title')}</h1>
 
-      <section className="mt-10">
+      <section id="hero" className="mt-10 scroll-mt-32">
+        <h2 className="font-serif text-2xl">{t('admin.hero')}</h2>
+        <HeroEditor />
+      </section>
+
+      <section className="mt-14">
         <h2 className="font-serif text-2xl">{t('admin.grantTitle')}</h2>
         {isSuper ? (
           <form className="mt-4 card p-5 grid gap-3 sm:grid-cols-[1fr_auto] items-start" onSubmit={(e) => { e.preventDefault(); run('grant_admin', { target_email: email.trim() }) }}>
