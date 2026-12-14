@@ -9,6 +9,10 @@ export const LANGS = [
 // 界面文字。内容（菜谱标题等）的三语存在数据库的 jsonb 字段里，用 pick() 取。
 const DICT = {
   zh: {
+    'nav.rankings': '排行榜', 'rank.title': '排行榜', 'rank.subtitle': '我们亲自用过、比过之后排出来的榜单。', 'rank.other': '其他',
+    'rank.all': '全部榜单 →', 'rank.name': '榜单名称', 'rank.category': '大品类', 'rank.blurb': '一句话说明（可空）', 'rank.hide': '隐藏这个榜单',
+    'rank.reason': '上榜理由（可空）', 'rank.addProduct': '加入产品', 'rank.pick': '选择一个产品…', 'rank.add': '新建榜单', 'rank.confirmDelete': '确定删除这个榜单？',
+    'admin.rankings': '排行榜',
     'nav.products': '好物清单',
     'admin.editHero': '编辑轮播图', 'admin.hero': '首页轮播 KV', 'admin.editLang': '正在编辑的语言', 'admin.uploadImage': '上传图片',
     'admin.showSlide': '在首页显示', 'admin.delete': '删除', 'admin.eyebrow': '小标题', 'admin.heroTitle': '标题', 'admin.heroSubtitle': '副标题',
@@ -51,6 +55,10 @@ const DICT = {
     'common.loading': '加载中…', 'common.error': '出错了：',
   },
   en: {
+    'nav.rankings': 'Rankings', 'rank.title': 'Rankings', 'rank.subtitle': 'Ranked by hand after we used and compared them ourselves.', 'rank.other': 'Other',
+    'rank.all': 'All rankings →', 'rank.name': 'Ranking name', 'rank.category': 'Category', 'rank.blurb': 'One-line description (optional)', 'rank.hide': 'Hide this ranking',
+    'rank.reason': 'Why it ranks (optional)', 'rank.addProduct': 'Add a product', 'rank.pick': 'Choose a product…', 'rank.add': 'New ranking', 'rank.confirmDelete': 'Delete this ranking?',
+    'admin.rankings': 'Rankings',
     'nav.products': 'Products',
     'admin.editHero': 'Edit carousel', 'admin.hero': 'Homepage carousel', 'admin.editLang': 'Editing language', 'admin.uploadImage': 'Upload image',
     'admin.showSlide': 'Show on homepage', 'admin.delete': 'Delete', 'admin.eyebrow': 'Eyebrow', 'admin.heroTitle': 'Title', 'admin.heroSubtitle': 'Subtitle',
@@ -93,6 +101,10 @@ const DICT = {
     'common.loading': 'Loading…', 'common.error': 'Something went wrong: ',
   },
   ko: {
+    'nav.rankings': '랭킹', 'rank.title': '랭킹', 'rank.subtitle': '직접 써보고 비교한 뒤 매긴 순위입니다.', 'rank.other': '기타',
+    'rank.all': '전체 랭킹 →', 'rank.name': '랭킹 이름', 'rank.category': '대분류', 'rank.blurb': '한 줄 설명 (선택)', 'rank.hide': '이 랭킹 숨기기',
+    'rank.reason': '선정 이유 (선택)', 'rank.addProduct': '상품 추가', 'rank.pick': '상품 선택…', 'rank.add': '새 랭킹', 'rank.confirmDelete': '이 랭킹을 삭제할까요?',
+    'admin.rankings': '랭킹',
     'nav.products': '추천 상품',
     'admin.editHero': '배너 편집', 'admin.hero': '메인 배너', 'admin.editLang': '편집 중인 언어', 'admin.uploadImage': '이미지 업로드',
     'admin.showSlide': '메인에 표시', 'admin.delete': '삭제', 'admin.eyebrow': '작은 제목', 'admin.heroTitle': '제목', 'admin.heroSubtitle': '부제목',

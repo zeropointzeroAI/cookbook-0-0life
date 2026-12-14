@@ -1,7 +1,7 @@
 import { supabase } from './supabase.js'
 
 // 列表卡片需要的字段
-const CARD = `id, type, title, summary, cover_url, featured, byline, published_at, created_at,
+const CARD = `id, type, status, title, summary, cover_url, featured, byline, published_at, created_at,
   author:profiles(id, display_name, avatar_url),
   recipe_details(minutes, difficulty, servings, cuisine),
   product_details(price, currency, brand, rating, platform, affiliate_url),
@@ -106,3 +106,17 @@ export async function uploadImage(file, userId, folder = 'uploads') {
 
 // 相对路径的图片（如 img/xx.jpg）补上站点前缀
 export const imgUrl = (u) => (!u ? null : /^(https?:|data:|blob:)/.test(u) ? u : `${import.meta.env.BASE_URL}${u.replace(/^\//, '')}`)
+
+// 排行榜（人工排序）：榜单 + 大品类 + 按名次排好的产品
+export async function listRankings({ all = false } = {}) {
+  let q = supabase.from('rankings')
+    .select(`*, category:categories(id, slug, name, sort_order), ranking_items(rank, note, product:items(${CARD}))`)
+    .order('position')
+  if (!all) q = q.eq('is_hidden', false)
+  const rows = await run(q)
+  return rows.map((r) => ({
+    ...r,
+    items: (r.ranking_items ?? []).filter((x) => x.product && (all || x.product.status !== 'draft'))
+      .sort((a, b) => a.rank - b.rank).map((x) => ({ ...x, product: normalize(x.product) })),
+  }))
+}
