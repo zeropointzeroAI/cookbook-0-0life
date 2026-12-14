@@ -1,0 +1,170 @@
+import { useEffect, useMemo, useState } from 'react'
+import { Link, useParams } from 'react-router-dom'
+import { useI18n } from '../lib/i18n.jsx'
+import { useAuth } from '../lib/auth.jsx'
+import { useAsync } from '../lib/useAsync.js'
+import { getItem, getLinkedProducts, getIngredientLinks, getMyBookmark, setBookmark, getRatings, rate, imgUrl } from '../lib/api.js'
+import { scaleLine, splitBilingual } from '../lib/scale.js'
+import { Byline, CategoryLabel, Meta, Price, Rating } from '../components/Cards.jsx'
+import { PrinterIcon, DownloadIcon, BookmarkIcon, StarIcon, MinusIcon, PlusIcon } from '../components/Icons.jsx'
+
+function Stars({ itemId }) {
+  const { t } = useI18n()
+  const { user } = useAuth()
+  const r = useAsync(() => getRatings(itemId, user?.id), [itemId, user?.id])
+  const [hover, setHover] = useState(0)
+  const mine = r.data?.mine ?? 0
+  const shown = hover || mine || Math.round(r.data?.avg ?? 0)
+  const click = async (n) => { if (!user) return; await rate(itemId, n); r.reload() }
+  return (
+    <div className="flex items-center gap-4">
+      <div className="flex" onPointerLeave={() => setHover(0)} role="radiogroup" aria-label="Rating">
+        {[1, 2, 3, 4, 5].map((n) => (
+          <button key={n} role="radio" aria-checked={mine === n} aria-label={`${n}`} disabled={!user}
+            onPointerEnter={() => user && setHover(n)} onClick={() => click(n)}
+            className="w-10 h-10 grid place-items-center text-primary disabled:cursor-default">
+            <StarIcon filled={n <= shown} width={26} height={26} />
+          </button>
+        ))}
+      </div>
+      <span className="text-muted">
+        {r.data?.count ? `${r.data.avg.toFixed(1)} · ${r.data.count} ${t('recipe.ratings')}` : t('recipe.noRatings')}
+      </span>
+    </div>
+  )
+}
+
+function BookmarkButton({ itemId }) {
+  const { t } = useI18n()
+  const { user } = useAuth()
+  const b = useAsync(() => getMyBookmark(itemId, user?.id), [itemId, user?.id])
+  const on = Boolean(b.data)
+  if (!user) return <Link to="/login" className="btn-outline">{<BookmarkIcon />}{t('recipe.bookmark')}</Link>
+  return (
+    <button className={on ? 'btn-primary' : 'btn-outline'} aria-pressed={on} onClick={async () => { await setBookmark(itemId, !on); b.reload() }}>
+      <BookmarkIcon filled={on} /> {on ? t('recipe.bookmarked') : t('recipe.bookmark')}
+    </button>
+  )
+}
+
+function MiniProduct({ link }) {
+  const { pick } = useI18n()
+  const p = link.product
+  return (
+    <Link to={`/products/${p.id}`} className="flex gap-4 items-center p-3 rounded-lg hover:bg-bg">
+      {p.cover_url
+        ? <img src={imgUrl(p.cover_url)} alt="" className="w-16 h-16 rounded-md object-cover bg-white border border-line" loading="lazy" />
+        : <span className="w-16 h-16 rounded-md bg-bg grid place-items-center font-serif text-muted">{(p.product?.brand || '').slice(0, 2)}</span>}
+      <span className="min-w-0 flex-1">
+        {p.product?.brand && <span className="eyebrow block">{p.product.brand}</span>}
+        <span className="block font-medium leading-snug line-clamp-2">{pick(p.title)}</span>
+        <span className="flex gap-3 text-sm mt-1"><Price product={p.product} /><Rating value={p.product?.rating} />{link.note && <span className="text-primary">{link.note}</span>}</span>
+      </span>
+    </Link>
+  )
+}
+
+export default function RecipeDetail() {
+  const { id } = useParams()
+  const { t, pick } = useI18n()
+  const item = useAsync(() => getItem(id), [id])
+  const links = useAsync(() => getLinkedProducts(id), [id])
+  const r = item.data?.recipe
+  const lines = useMemo(() => (Array.isArray(r?.ingredients) ? r.ingredients.map((x) => (typeof x === 'string' ? x : x?.text ?? '')) : []), [r])
+  const ingLinks = useAsync(() => getIngredientLinks(lines), [lines])
+  const [servings, setServings] = useState(null)
+  useEffect(() => { if (r?.servings) setServings(r.servings) }, [r?.servings])
+
+  useEffect(() => { if (item.data) document.title = `${pick(item.data.title)} · Cook Book` }, [item.data, pick])
+
+  if (item.loading) return <main className="max-w-6xl mx-auto px-4 py-16 text-muted">{t('common.loading')}</main>
+  if (!item.data) return <main className="max-w-6xl mx-auto px-4 py-16"><p className="card p-6">{t('recipe.notFound')}</p></main>
+
+  const it = item.data
+  const base = r?.servings || 1
+  const factor = servings ? servings / base : 1
+  const steps = Array.isArray(r?.steps) ? r.steps.map((s) => (typeof s === 'string' ? s : pick(s?.text))) : []
+  const prodLinks = links.data ?? []
+  const byRole = (role) => prodLinks.filter((l) => l.role === role)
+
+  return (
+    <main className="max-w-[1720px] mx-auto px-4 sm:px-8 lg:px-12 py-8 sm:py-14 recipe-page">
+      <div className="grid lg:grid-cols-[minmax(0,1fr)_minmax(0,620px)] gap-10 lg:gap-16 items-start">
+        {/* 左：图、标题、做法 */}
+        <article className="min-w-0">
+          <div className="flex flex-wrap gap-3 no-print">
+            <button className="btn-outline" onClick={() => window.print()}><PrinterIcon /> {t('recipe.print')}</button>
+            {r?.pdf_url && <a className="btn-outline" href={imgUrl(r.pdf_url)} target="_blank" rel="noreferrer"><DownloadIcon /> {t('recipe.download')}</a>}
+          </div>
+          <Link to="/recipes" className="inline-block mt-8 text-muted text-lg no-print">{t('recipe.back')}</Link>
+          {it.cover_url && <img src={imgUrl(it.cover_url)} alt="" className="mt-8 w-full aspect-[16/9] object-cover rounded-xl" />}
+          <div className="mt-10"><CategoryLabel item={it} /></div>
+          <h1 className="font-serif text-[44px] sm:text-[72px] leading-[1.04] tracking-[-0.02em] mt-3">{pick(it.title)}</h1>
+          {pick(it.summary) && <p className="mt-5 text-muted text-xl sm:text-[26px] leading-snug">{pick(it.summary)}</p>}
+          <div className="mt-6"><Byline item={it} /></div>
+          <div className="mt-8 py-5 border-y border-line flex flex-wrap items-center justify-between gap-4 no-print">
+            <Stars itemId={it.id} />
+            <BookmarkButton itemId={it.id} />
+          </div>
+          <div className="mt-6"><Meta recipe={r} /></div>
+
+          {steps.length > 0 && (
+            <section className="mt-14">
+              <h2 className="font-serif text-[36px] sm:text-[44px]">{t('recipe.method')}</h2>
+              <ol className="mt-8 grid gap-8">
+                {steps.map((s, k) => (
+                  <li key={k} className="grid grid-cols-[2.5rem_minmax(0,1fr)] gap-2">
+                    <span className="font-serif text-[34px] leading-none text-primary">{k + 1}</span>
+                    <p className="text-[19px] sm:text-[21px] leading-relaxed whitespace-pre-line">{s.replace(/​/g, '')}</p>
+                  </li>
+                ))}
+              </ol>
+            </section>
+          )}
+        </article>
+
+        {/* 右：份量、食材、推荐商品（桌面端吸附） */}
+        <aside className="lg:sticky lg:top-[124px] min-w-0">
+          <h2 className="font-serif text-[30px] sm:text-[38px] leading-tight">{t('recipe.needs')}</h2>
+          {r?.servings && (
+            <div className="mt-8 pb-6 border-b border-line flex items-center justify-between gap-4 no-print">
+              <span className="text-lg">{t('recipe.servings')}</span>
+              <div className="flex items-center gap-3">
+                <button className="btn-outline w-14 px-0" aria-label="−" onClick={() => setServings((s) => Math.max(1, (s || base) - 1))}><MinusIcon /></button>
+                <span className="w-28 text-center card min-h-11 grid place-items-center text-lg" aria-live="polite">{servings}</span>
+                <button className="btn-outline w-14 px-0" aria-label="+" onClick={() => setServings((s) => (s || base) + 1)}><PlusIcon /></button>
+              </div>
+            </div>
+          )}
+
+          {lines.length > 0 && (
+            <section className="mt-8">
+              <h3 className="eyebrow !text-muted">{t('recipe.ingredientList')}</h3>
+              <ul className="mt-4 card divide-y divide-line">
+                {lines.map((line, k) => {
+                  const { main, sub } = splitBilingual(scaleLine(line, factor))
+                  const ingId = ingLinks.data?.get(k)
+                  const text = <><span className="text-ink">{main}</span>{sub && <span className="text-muted"> / {sub}</span>}</>
+                  return (
+                    <li key={k} className="px-5 py-4 text-[17px] leading-snug">
+                      {ingId
+                        ? <Link to={`/ingredients/${ingId}`} className="underline decoration-dotted decoration-ink/50 underline-offset-[6px] hover:decoration-primary">{text}</Link>
+                        : text}
+                    </li>
+                  )
+                })}
+              </ul>
+            </section>
+          )}
+
+          {['ingredient', 'kitchenware'].map((role) => byRole(role).length > 0 && (
+            <section key={role} className="mt-10">
+              <h3 className="eyebrow !text-muted pb-3 border-b border-line">{t(role === 'ingredient' ? 'recipe.ingredients' : 'recipe.kitchenware')}</h3>
+              <div className="mt-2 grid">{byRole(role).map((l) => <MiniProduct key={l.product.id} link={l} />)}</div>
+            </section>
+          ))}
+        </aside>
+      </div>
+    </main>
+  )
+}
