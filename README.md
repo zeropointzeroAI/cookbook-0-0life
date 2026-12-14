@@ -29,7 +29,7 @@ GitHub 仓库 → **Settings → Pages** → Source 选 **GitHub Actions**。
 
 ### 5.（可选）Google 登录
 Supabase → Authentication → Providers → Google，填入 Google Cloud 的 OAuth Client ID / Secret，
-然后把 `src/config.js` 里的 `GOOGLE_LOGIN_ENABLED` 改成 `true`。
+保存后登录页会自动出现 Google 按钮。
 
 ## 权限
 - 超级管理员：`0.0zeropointlife@gmail.com`（写在数据库函数 `is_super_admin()` 里），唯一能任命/撤销管理员的人

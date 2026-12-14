@@ -6,7 +6,6 @@ export const SUPABASE_ANON_KEY = 'sb_publishable_2YuyZ1zHKMjOGwegqf1Zag_AX7HMVkU
 // 超级管理员（只用于界面显示；真正的权限判断在数据库函数 is_super_admin() 里）
 export const SUPER_ADMIN_EMAIL = '0.0zeropointlife@gmail.com'
 
-// 在 Supabase 后台配置好 Google 登录后改成 true
-export const GOOGLE_LOGIN_ENABLED = false
+// Google 登录：在 Supabase 后台打开 Google 提供方后，登录页会自动显示按钮，不用改代码
 
 export const isConfigured = Boolean(SUPABASE_URL && SUPABASE_ANON_KEY)
