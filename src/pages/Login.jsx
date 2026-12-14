@@ -93,7 +93,7 @@ export default function Login() {
               </>
             )}
             {state.error && <p role="alert" className="mt-4 text-sm text-primary">{t('common.error')}{state.error}</p>}
-            <p className="mt-10 text-[13px] text-muted">{t('auth.terms')}</p>
+            <p className="mt-10 text-[13px] text-muted">{t('auth.terms')} <a className="underline underline-offset-2" href={`${base}terms.html`}>{t('auth.termsLink')}</a> · <a className="underline underline-offset-2" href={`${base}privacy.html`}>{t('auth.privacyLink')}</a></p>
           </div>
         </div>
       </div>
