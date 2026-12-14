@@ -1,0 +1,31 @@
+@import "tailwindcss";
+
+/* 设计规范：取自现有 Cook Book 站 */
+@theme {
+  --color-bg: #FAF7F1;
+  --color-card: #FFFDFA;
+  --color-primary: #CA4B20;
+  --color-primary-ink: #FFFFFF;
+  --color-ink: #201914;
+  --color-muted: #6C6158;
+  --color-line: #E8E1D6;
+
+  --font-serif: "Fraunces", "Noto Serif SC", "Noto Serif KR", Georgia, serif;
+  --font-sans: "Inter", "PingFang SC", "Apple SD Gothic Neo", "Noto Sans SC", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+}
+
+html { background: var(--color-bg); color: var(--color-ink); }
+body { margin: 0; font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
+:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+
+@utility btn { @apply inline-flex items-center justify-center gap-2 min-h-11 px-5 rounded-md text-[15px] font-medium transition-colors disabled:opacity-50; }
+@utility btn-primary { @apply btn bg-primary text-primary-ink hover:brightness-95; }
+@utility btn-outline { @apply btn border border-line bg-card text-ink hover:bg-white; }
+@utility input { @apply w-full min-h-11 px-3 rounded-md border border-line bg-card text-base text-ink placeholder:text-muted/70; }
+@utility eyebrow { @apply text-[13px] tracking-[0.08em] uppercase text-primary; }
+@utility card { @apply rounded-xl border border-line bg-card; }

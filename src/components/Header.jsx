@@ -1,0 +1,107 @@
+import { useEffect, useRef, useState } from 'react'
+import { Link, NavLink, useLocation } from 'react-router-dom'
+import { useI18n, LANGS } from '../lib/i18n.jsx'
+import { useAuth } from '../lib/auth.jsx'
+import { MenuIcon, GlobeIcon, ChevronDown, CloseIcon } from './Icons.jsx'
+
+function useOutsideClose(open, setOpen) {
+  const ref = useRef(null)
+  useEffect(() => {
+    if (!open) return
+    const onDown = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false) }
+    const onKey = (e) => { if (e.key === 'Escape') setOpen(false) }
+    document.addEventListener('pointerdown', onDown)
+    document.addEventListener('keydown', onKey)
+    return () => { document.removeEventListener('pointerdown', onDown); document.removeEventListener('keydown', onKey) }
+  }, [open, setOpen])
+  return ref
+}
+
+function LangMenu() {
+  const { lang, setLang } = useI18n()
+  const [open, setOpen] = useState(false)
+  const ref = useOutsideClose(open, setOpen)
+  const current = LANGS.find((l) => l.code === lang)
+  return (
+    <div className="relative" ref={ref}>
+      <button className="flex items-center gap-2 min-h-11 px-2 text-[17px]" aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <GlobeIcon /> <span className="hidden sm:inline">{current.label}</span><span className="sm:hidden uppercase text-sm">{current.code}</span> <ChevronDown />
+      </button>
+      {open && (
+        <ul role="listbox" className="absolute right-0 mt-1 w-40 card shadow-lg py-1 z-50">
+          {LANGS.map((l) => (
+            <li key={l.code}>
+              <button role="option" aria-selected={l.code === lang} className={`w-full text-left px-4 py-2.5 hover:bg-bg ${l.code === lang ? 'text-primary' : ''}`} onClick={() => { setLang(l.code); setOpen(false) }}>{l.label}</button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}
+
+function AccountMenu() {
+  const { t } = useI18n()
+  const { user, isAdmin, signOut } = useAuth()
+  const [open, setOpen] = useState(false)
+  const ref = useOutsideClose(open, setOpen)
+  if (!user) return <Link to="/login" className="btn-outline min-h-10 px-4 whitespace-nowrap">{t('auth.signIn')}</Link>
+  const name = user.user_metadata?.full_name || user.email
+  const avatar = user.user_metadata?.avatar_url
+  return (
+    <div className="relative" ref={ref}>
+      <button className="flex items-center gap-2 min-h-11" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)} title={name}>
+        {avatar
+          ? <img src={avatar} alt="" className="w-9 h-9 rounded-full object-cover" />
+          : <span className="w-9 h-9 rounded-full bg-ink text-white grid place-items-center text-sm font-semibold">{name.slice(0, 1).toUpperCase()}</span>}
+      </button>
+      {open && (
+        <div role="menu" className="absolute right-0 mt-1 w-56 card shadow-lg py-1 z-50">
+          <p className="px-4 py-2 text-sm text-muted truncate">{user.email}</p>
+          {isAdmin && <Link role="menuitem" to="/admin" className="block px-4 py-2.5 hover:bg-bg" onClick={() => setOpen(false)}>{t('nav.admin')}</Link>}
+          <button role="menuitem" className="w-full text-left px-4 py-2.5 hover:bg-bg" onClick={() => { setOpen(false); signOut() }}>{t('auth.signOut')}</button>
+        </div>
+      )}
+    </div>
+  )
+}
+
+export default function Header() {
+  const { t } = useI18n()
+  const { isAdmin } = useAuth()
+  const [drawer, setDrawer] = useState(false)
+  const loc = useLocation()
+  useEffect(() => setDrawer(false), [loc.pathname])
+  const links = [
+    { to: '/', label: t('nav.home') },
+    { to: '/recipes', label: t('nav.recipes') },
+    { to: '/shelf', label: t('nav.shelf') },
+    ...(isAdmin ? [{ to: '/admin', label: t('nav.admin') }] : []),
+  ]
+  return (
+    <header className="border-b border-line bg-bg/95 backdrop-blur sticky top-0 z-40">
+      <div className="max-w-[1720px] mx-auto px-4 sm:px-8 lg:px-24 h-[76px] sm:h-[100px] flex items-center gap-4 sm:gap-8">
+        <button className="min-h-11 min-w-11 grid place-items-center -ml-2" aria-label="Menu" onClick={() => setDrawer(true)}><MenuIcon width={22} height={22} /></button>
+        <Link to="/" className="font-serif text-[22px] sm:text-[28px] font-medium tracking-[-0.01em] whitespace-nowrap">Cook Book</Link>
+        <div className="ml-auto flex items-center gap-1 sm:gap-4">
+          <LangMenu />
+          <AccountMenu />
+        </div>
+      </div>
+      {drawer && (
+        <div className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label="Menu">
+          <div className="absolute inset-0 bg-ink/30" onClick={() => setDrawer(false)} />
+          <nav className="absolute left-0 top-0 bottom-0 w-[min(320px,85vw)] bg-bg p-6 flex flex-col gap-1 shadow-xl">
+            <div className="flex items-center justify-between mb-6">
+              <span className="font-serif text-2xl">Cook Book</span>
+              <button className="min-h-11 min-w-11 grid place-items-center" aria-label="Close" onClick={() => setDrawer(false)}><CloseIcon /></button>
+            </div>
+            {links.map((l) => (
+              <NavLink key={l.to} to={l.to} end className={({ isActive }) => `px-3 py-3 rounded-md text-lg ${isActive ? 'bg-card text-primary' : 'hover:bg-card'}`}>{l.label}</NavLink>
+            ))}
+          </nav>
+        </div>
+      )}
+    </header>
+  )
+}
