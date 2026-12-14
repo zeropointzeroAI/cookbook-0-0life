@@ -30,7 +30,7 @@ export function Meta({ recipe }) {
     recipe.difficulty && t(`difficulty.${recipe.difficulty}`),
     recipe.servings && `${t('card.serves')} ${recipe.servings}`,
   ].filter(Boolean)
-  return <p className="font-mono text-[14px] text-muted tracking-tight">{parts.join(' · ')}</p>
+  return <p className="font-mono text-[13px] sm:text-[14px] text-muted tracking-tight">{parts.join(' · ')}</p>
 }
 
 export function CategoryLabel({ item }) {
@@ -65,12 +65,12 @@ export function RecipeCard({ item }) {
   return (
     <Link to={`/recipes/${item.id}`} {...tilt} className="group block card overflow-hidden transition-[transform,box-shadow] duration-200 hover:shadow-lg will-change-transform">
       {cover && <img src={cover} alt="" loading="lazy" className="w-full aspect-[16/9] object-cover" />}
-      <div className="p-6 sm:p-8 grid gap-3">
+      <div className="p-3 sm:p-8 grid gap-1.5 sm:gap-3">
         <CategoryLabel item={item} />
-        <h3 className="font-serif text-[28px] sm:text-[34px] leading-[1.12] tracking-[-0.01em]">{pick(item.title)}</h3>
-        {pick(item.summary) && <p className="text-muted text-[17px] leading-relaxed line-clamp-4">{pick(item.summary)}</p>}
+        <h3 className="font-serif text-[18px] sm:text-[34px] leading-[1.15] tracking-[-0.01em]">{pick(item.title)}</h3>
+        {pick(item.summary) && <p className="hidden sm:block text-muted text-[17px] leading-relaxed line-clamp-4">{pick(item.summary)}</p>}
         <Meta recipe={item.recipe} />
-        <div className="mt-1"><Byline item={item} /></div>
+        <div className="mt-1 hidden sm:block"><Byline item={item} /></div>
       </div>
     </Link>
   )
@@ -99,11 +99,11 @@ export function ProductCard({ item }) {
       {cover
         ? <img src={cover} alt="" loading="lazy" className="w-full aspect-square object-cover bg-white" />
         : <div className="w-full aspect-[4/3] bg-bg grid place-items-center font-serif text-4xl text-muted">{(brand || pick(item.title)).slice(0, 2).toUpperCase()}</div>}
-      <div className="p-5 grid gap-2 flex-1 content-start">
+      <div className="p-3 sm:p-5 grid gap-1.5 sm:gap-2 flex-1 content-start">
         {brand && <p className="eyebrow">{brand}</p>}
-        <h3 className="font-serif text-[22px] leading-[1.2] line-clamp-3">{pick(item.title)}</h3>
-        {pick(item.summary) && <p className="text-muted text-[15px] leading-relaxed line-clamp-3">{pick(item.summary)}</p>}
-        <div className="mt-2"><Byline item={item} small /></div>
+        <h3 className="font-serif text-[17px] sm:text-[22px] leading-[1.2] line-clamp-3">{pick(item.title)}</h3>
+        {pick(item.summary) && <p className="hidden sm:block text-muted text-[15px] leading-relaxed line-clamp-3">{pick(item.summary)}</p>}
+        <div className="mt-2 hidden sm:block"><Byline item={item} small /></div>
         <div className="flex items-center justify-between mt-1 text-[15px]"><Price product={item.product} /><Rating value={item.product?.rating} /></div>
       </div>
     </Link>
@@ -115,9 +115,9 @@ export function ItemCard({ item }) {
 }
 
 // 瀑布流：CSS 多列布局，卡片高低不一自然错落
-export function Masonry({ items, cols = 'columns-1 sm:columns-2 lg:columns-3' }) {
+export function Masonry({ items, cols = 'columns-2 lg:columns-3' }) {
   return (
-    <div className={`${cols} gap-6 [&>*]:mb-6 [&>*]:break-inside-avoid`}>
+    <div className={`${cols} gap-3 sm:gap-6 [&>*]:mb-3 sm:[&>*]:mb-6 [&>*]:break-inside-avoid`}>
       {items.map((it) => <div key={it.id}><ItemCard item={it} /></div>)}
     </div>
   )

@@ -8,19 +8,19 @@ function RankTile({ entry, n }) {
   const { pick } = useI18n()
   const p = entry.product
   return (
-    <Link to={`/products/${p.id}`} className="group block snap-start shrink-0 w-[44vw] sm:w-auto">
+    <Link to={`/products/${p.id}`} className="group block min-w-0">
       <div className="flex items-baseline justify-between gap-2 pb-2">
-        <span className="font-serif text-[22px] leading-none">No.{n}</span>
+        <span className="font-serif text-[16px] sm:text-[22px] leading-none">No.{n}</span>
       </div>
       <div className="relative aspect-square overflow-hidden rounded-lg bg-white border border-line">
         {p.cover_url
           ? <img src={imgUrl(p.cover_url)} alt="" loading="lazy" className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.04]" />
           : <span className="absolute inset-0 grid place-items-center font-serif text-3xl text-muted bg-bg">{(p.product?.brand || pick(p.title)).slice(0, 2).toUpperCase()}</span>}
       </div>
-      <div className="pt-3 grid gap-1">
-        {p.product?.brand && <span className="eyebrow">{p.product.brand}</span>}
-        <span className="leading-snug line-clamp-2 text-[15px]">{pick(p.title)}</span>
-        <span className="text-[15px]"><Price product={p.product} /></span>
+      <div className="pt-2 sm:pt-3 grid gap-0.5 sm:gap-1 min-w-0">
+        {p.product?.brand && <span className="eyebrow !text-[11px] sm:!text-[13px] truncate">{p.product.brand}</span>}
+        <span className="leading-snug line-clamp-2 text-[13px] sm:text-[15px]">{pick(p.title)}</span>
+        <span className="text-[13px] sm:text-[15px]"><Price product={p.product} /></span>
         {pick(entry.note) && <span className="text-[13px] text-muted line-clamp-2">{pick(entry.note)}</span>}
       </div>
     </Link>
@@ -40,7 +40,7 @@ export function RankingRow({ ranking }) {
         {ranking.is_hidden && <span className="text-sm text-muted">· hidden</span>}
         {pick(ranking.blurb) && <p className="w-full text-muted mt-1">{pick(ranking.blurb)}</p>}
       </div>
-      <div className="mt-5 flex sm:grid sm:grid-cols-4 lg:grid-cols-8 gap-4 overflow-x-auto sm:overflow-visible snap-x snap-mandatory scroll-px-4 pb-2 -mx-4 px-4 sm:mx-0 sm:px-0">
+      <div className="mt-5 grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-8 gap-x-3 gap-y-6 sm:gap-4">
         {items.map((e, k) => <RankTile key={e.product.id} entry={e} n={k + 1} />)}
       </div>
     </section>

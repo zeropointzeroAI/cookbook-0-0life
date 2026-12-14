@@ -80,7 +80,7 @@ export default function Home() {
       {discover.length > 0 && (
         <section className={`${wrap} mt-20 sm:mt-24`}>
           <h2 className="font-serif text-[34px] sm:text-[44px] leading-none">{t('home.discover')}</h2>
-          <div className="mt-8"><Masonry items={discover} cols="columns-1 sm:columns-2 lg:columns-3 xl:columns-4" /></div>
+          <div className="mt-8"><Masonry items={discover} cols="columns-2 lg:columns-3 xl:columns-4" /></div>
         </section>
       )}
 

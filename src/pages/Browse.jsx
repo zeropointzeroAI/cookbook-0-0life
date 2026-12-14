@@ -34,7 +34,7 @@ export default function Browse({ type }) {
       <div className="mt-8">
         {items.loading ? <p className="text-muted">{t('common.loading')}</p>
           : items.error ? <p className="text-primary">{t('common.error')}{items.error.message}</p>
-          : shown.length ? <Masonry items={shown} cols={type === 'recipe' ? 'columns-1 sm:columns-2 lg:columns-3' : 'columns-2 lg:columns-3 xl:columns-4'} />
+          : shown.length ? <Masonry items={shown} cols={type === 'recipe' ? 'columns-2 lg:columns-3' : 'columns-2 lg:columns-3 xl:columns-4'} />
           : <p className="text-muted">{t('list.empty')}</p>}
       </div>
     </main>
