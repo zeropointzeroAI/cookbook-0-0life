@@ -4,6 +4,9 @@ import { useI18n } from '../lib/i18n.jsx'
 import { listCategories } from '../lib/api.js'
 import { parseProducts, langOf, isPlainCoupang, toNumber } from '../lib/importParse.js'
 import { platformOf } from '../lib/ingredients.js'
+import { parsePackage } from '../lib/cost.js'
+
+const autoPack = (name) => { const x = parsePackage(name); return x ? (x.kind === 'mass' ? `${x.value}g` : `${x.value}×`) : '' }
 import { TrashIcon } from './Icons.jsx'
 import ImagePicker from './ImagePicker.jsx'
 
@@ -50,7 +53,7 @@ export default function ProductImporter({ onDone }) {
     if (!parsed.length) { setMsg({ type: 'error', text: t('imp.nothingFound') }); return }
     setRows(parsed.map((r) => {
       const dup = ex.names.has(norm(r.name)) || (r.url && ex.urls.has(r.url))
-      return { k: crypto.randomUUID(), on: !dup, dup, name: r.name, brand: '', price: r.price ?? '', url: r.url, image: r.image, cat: '', ing: '' }
+      return { k: crypto.randomUUID(), on: !dup, dup, name: r.name, brand: '', price: r.price ?? '', url: r.url, image: r.image, cat: '', ing: '', pack: '' }
     }))
   }
 
@@ -90,6 +93,7 @@ export default function ProductImporter({ onDone }) {
         const { error: dErr } = await supabase.from('product_details').insert({
           item_id: item.id, price: toNumber(r.price), currency: 'KRW', brand: r.brand.trim() || null,
           affiliate_url: url || null, platform: url ? platformOf(url) : null,
+          specs: r.pack.trim() ? { package: r.pack.trim() } : {},
         })
         if (dErr) throw dErr
         const cat = r.cat || defaultCat
@@ -152,16 +156,17 @@ export default function ProductImporter({ onDone }) {
                   <button type="button" className="w-10 h-10 grid place-items-center text-muted hover:text-primary" aria-label="Delete" onClick={() => setRows(rows.filter((x) => x.k !== r.k))}><TrashIcon width={16} /></button>
                 </div>
                 {r.dup && <p className="text-[13px] text-primary pl-6">{t('imp.dup')}</p>}
-                <div className="grid grid-cols-2 sm:grid-cols-[7rem_8rem_minmax(0,1fr)] gap-2 pl-6 [&>select]:sm:col-start-1">
+                <div className="grid grid-cols-2 sm:grid-cols-[7rem_8rem_8rem_minmax(0,1fr)] gap-2 pl-6 [&>select]:sm:col-start-1">
                   <input className="input text-sm" inputMode="numeric" value={r.price} onChange={(e) => set(r.k, { price: e.target.value })} placeholder={t('imp.price')} aria-label={t('imp.price')} />
                   <input className="input text-sm" value={r.brand} onChange={(e) => set(r.k, { brand: e.target.value })} placeholder={t('imp.brand')} aria-label={t('imp.brand')} />
+                  <input className="input text-sm" value={r.pack} onChange={(e) => set(r.k, { pack: e.target.value })} placeholder={autoPack(r.name) || t('pm.package')} title={t('pm.package')} aria-label={t('pm.package')} />
                   <input className={`input text-sm col-span-2 sm:col-span-1 ${!r.url && r.on ? '!border-primary/50' : ''}`} type="url" value={r.url} onChange={(e) => set(r.k, { url: e.target.value })} placeholder={t('imp.link')} aria-label={t('imp.link')} />
-                  <div className="col-span-2 sm:col-span-3"><ImagePicker value={r.image} onChange={(v) => set(r.k, { image: v })} /></div>
+                  <div className="col-span-2 sm:col-span-4"><ImagePicker value={r.image} onChange={(v) => set(r.k, { image: v })} /></div>
                   <select className="input text-sm sm:col-span-1" value={r.cat} onChange={(e) => set(r.k, { cat: e.target.value })} aria-label={t('imp.cat')}>
                     <option value="">{t('imp.useDefault')}</option>
                     {cats.map((c) => <option key={c.id} value={c.id}>{pick(c.name)}</option>)}
                   </select>
-                  <input className="input text-sm sm:col-span-2" list="imp-ings" value={r.ing} onChange={(e) => set(r.k, { ing: e.target.value })} placeholder={t('imp.ing')} aria-label={t('imp.ing')} />
+                  <input className="input text-sm sm:col-span-3" list="imp-ings" value={r.ing} onChange={(e) => set(r.k, { ing: e.target.value })} placeholder={t('imp.ing')} aria-label={t('imp.ing')} />
                 </div>
               </li>
             ))}

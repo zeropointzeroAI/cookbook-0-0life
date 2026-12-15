@@ -6,7 +6,7 @@ const BASE = `id, type, status, title, summary, cover_url, featured, byline, pub
   item_categories(category:categories(id, type, slug, name))`
 const CARD = `${BASE},
   recipe_details(minutes, difficulty, servings, cuisine),
-  product_details(price, currency, brand, rating, platform, affiliate_url)`
+  product_details(price, currency, brand, rating, platform, affiliate_url, specs)`
 
 const one = (x) => (Array.isArray(x) ? x[0] : x) ?? null
 

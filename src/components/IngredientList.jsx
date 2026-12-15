@@ -5,6 +5,7 @@ import { useAsync } from '../lib/useAsync.js'
 import { getIngredientRankings, imgUrl } from '../lib/api.js'
 import { loadIngredientIndex, parseLine, segment, platformOf, PLATFORM_LABEL, DISCLOSURE_KO } from '../lib/ingredients.js'
 import { scaleLine } from '../lib/scale.js'
+import { lineCost } from '../lib/cost.js'
 import { Price } from './Cards.jsx'
 import { CloseIcon } from './Icons.jsx'
 
@@ -92,6 +93,12 @@ function IngredientPopover({ ing, ranking, anchor, onClose }) {
   return mobile ? <><div className="fixed inset-0 z-[59] bg-ink/30" onClick={onClose} />{body}</> : body
 }
 
+// 每行按钮下面的小字：这次用掉多少钱
+function CostNote({ c, money, t }) {
+  if (!c || c.status !== 'ok') return null
+  return <span className="text-[12px] text-muted whitespace-nowrap tabular-nums">{t('cost.row').replace('{v}', money(c.cost))}{c.packs > 1 ? ` · ×${c.packs}` : ''}</span>
+}
+
 // 一段名称：只有食材词是可点的下划线按钮
 function Name({ parts, onPick }) {
   return parts.map((p, i) => p.id
@@ -125,9 +132,30 @@ export default function IngredientList({ lines, factor }) {
     if (r.buy?.url) return { url: r.buy.url, product: null }
     const id = firstId(k)
     const best = id && rank.data?.get(id)?.[0]
-    return best?.product?.product?.affiliate_url ? { url: best.product.product.affiliate_url, product: best.product } : null
+    return best?.product?.product?.affiliate_url ? { url: best.product.product.affiliate_url, product: best.product, packageGrams: best.package_grams } : null
   }
   const buys = rows.map((_, k) => buyFor(k))
+
+  // 成本：这道菜实际用掉的钱（按用量占整包比例）+ 第一次要买齐的钱
+  const money = (v) => new Intl.NumberFormat(lang === 'zh' ? 'zh-CN' : lang, { style: 'currency', currency: 'KRW', maximumFractionDigits: 0 }).format(Math.round(v))
+  const costs = rows.map((r, k) => {
+    const b = buys[k]
+    if (!b?.product) return null
+    return lineCost({ amount: r.amount, unit: r.unit, factor, product: b.product, packageGrams: b.packageGrams, titleText: Object.values(b.product.title ?? {}).join(' ') })
+  })
+  const summary = (() => {
+    let used = 0, buy = 0, ok = 0, unknown = 0
+    const seen = new Set()
+    costs.forEach((c, k) => {
+      if (!c) return
+      if (c.status === 'ok') { used += c.cost; ok++ } else unknown++
+      const id = buys[k].product.id
+      if (seen.has(id)) return
+      seen.add(id)
+      if (c.price) buy += c.price * (c.packs || 1)
+    })
+    return { used, buy, ok, unknown, missing: rows.length - costs.filter(Boolean).length }
+  })()
   const pickIng = (id, anchor) => setOpen((o) => (o?.id === id && o.anchor === anchor ? null : { id, anchor }))
   const platforms = [...new Set(buys.filter(Boolean).map((b) => platformOf(b.url)))]
 
@@ -146,13 +174,32 @@ export default function IngredientList({ lines, factor }) {
               <span className="min-w-0 leading-snug">
                 <span className="block text-[16px] sm:text-[17px]"><Name parts={segs[k][mainKey]} onPick={pickIng} /></span>
                 {subKey && <span className="block text-[13px] sm:text-[14px] text-muted mt-0.5"><Name parts={segs[k][subKey]} onPick={pickIng} /></span>}
-                {buys[k] && <span className="sm:hidden mt-2 flex no-print"><BuyButton url={buys[k].url} product={buys[k].product} small /></span>}
+                {buys[k] && <span className="sm:hidden mt-2 flex items-center gap-2 no-print"><BuyButton url={buys[k].url} product={buys[k].product} small /><CostNote c={costs[k]} money={money} t={t} /></span>}
               </span>
-              <span className="no-print hidden sm:block">{buys[k] && <BuyButton url={buys[k].url} product={buys[k].product} small />}</span>
+              <span className="no-print hidden sm:flex flex-col items-end gap-1">{buys[k] && <><BuyButton url={buys[k].url} product={buys[k].product} small /><CostNote c={costs[k]} money={money} t={t} /></>}</span>
             </li>
           )
         })}
       </ul>
+      {summary.ok > 0 && (
+        <div className="px-4 sm:px-5 py-4 border-t border-line bg-bg/60 no-print">
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <p className="text-[13px] text-muted">{t('cost.used')}</p>
+              <p className="font-serif text-[26px] sm:text-[30px] leading-tight text-primary">≈ {money(summary.used)}</p>
+            </div>
+            <div>
+              <p className="text-[13px] text-muted">{t('cost.buy')}</p>
+              <p className="font-serif text-[26px] sm:text-[30px] leading-tight">{money(summary.buy)}</p>
+            </div>
+          </div>
+          <p className="mt-2 text-[12px] text-muted leading-relaxed">
+            {t('cost.how')}
+            {summary.unknown > 0 && <> {t('cost.unknown').replace('{n}', String(summary.unknown))}</>}
+            {summary.missing > 0 && <> {t('cost.missing').replace('{n}', String(summary.missing))}</>}
+          </p>
+        </div>
+      )}
       {platforms.length > 0 && (
         <div className="px-4 sm:px-5 py-3 border-t border-line text-[13px] text-muted grid gap-1 no-print">
           <p>{t('ingredient.affiliateNote')}</p>
