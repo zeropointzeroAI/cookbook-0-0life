@@ -121,3 +121,17 @@ export async function listRankings({ all = false } = {}) {
       .sort((a, b) => a.rank - b.rank).map((x) => ({ ...x, product: normalize(x.product) })),
   }))
 }
+
+// 多个食材的商品排行（按手工名次），用于食材清单的购买按钮和小窗
+export async function getIngredientRankings(ids) {
+  const map = new Map()
+  if (!supabase || !ids.length) return map
+  const rows = await run(supabase.from('ingredient_products').select(`ingredient_id, position, package_grams, sales_count, product:items(${CARD})`).in('ingredient_id', ids))
+  for (const r of rows) {
+    if (!r.product || r.product.status === 'draft') continue
+    if (!map.has(r.ingredient_id)) map.set(r.ingredient_id, [])
+    map.get(r.ingredient_id).push({ ...r, product: normalize(r.product) })
+  }
+  for (const list of map.values()) list.sort((a, b) => a.position - b.position)
+  return map
+}

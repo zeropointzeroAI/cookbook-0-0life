@@ -1,0 +1,94 @@
+import { supabase } from './supabase.js'
+
+// —— 1. 把一行食材拆成「份量 / 单位 / 英文名 / 中文名」——
+// 支持旧数据的整句写法："10 pieces, 20 cm pita / 口袋饼"、"80g sour cream 酸奶油"、"5 eggs / 鸡蛋"
+const UNITS = ['g', 'kg', 'mg', 'ml', 'l', 'tsp', 'tbsp', 'cup', 'cups', 'oz', 'lb', 'pieces', 'piece', 'pcs', 'sheets', 'sheet', 'slices', 'slice', 'cloves', 'clove', 'stalks', 'stalk', 'pinch', 'cans', 'can', 'packs', 'pack', 'bunch', 'bunches', 'tablespoons', 'teaspoons', 'tablespoon', 'teaspoon']
+const NUM = String.raw`(?:\d+\s+\d+\/\d+|\d+\/\d+|\d+(?:\.\d+)?|[½¼¾⅓⅔])(?:\s*[–-]\s*\d+(?:\.\d+)?)?`
+const LEAD = new RegExp(String.raw`^(${NUM})\s*(${UNITS.join('|')})?\b\.?\s*,?\s*`, 'i')
+const HAN = /[㐀-鿿]/
+
+export function parseLine(raw) {
+  if (raw && typeof raw === 'object') return { amount: raw.amount ?? '', unit: raw.unit ?? '', en: raw.name?.en ?? '', zh: raw.name?.zh ?? '', ko: raw.name?.ko ?? '', buy: raw.buy }
+  let s = String(raw ?? '').replace(/​/g, '').replace(/\s+/g, ' ').trim()
+  let amount = '', unit = ''
+  const m = s.match(LEAD)
+  if (m) { amount = m[1]; unit = m[2] ?? ''; s = s.slice(m[0].length) }
+  let en = s, zh = ''
+  const slash = s.match(/^(.*?)\s*[/／]\s*(?=[^/]*[㐀-鿿])(.*)$/)
+  if (slash) { en = slash[1]; zh = slash[2] }
+  else { const i = s.search(HAN); if (i > 0) { en = s.slice(0, i); zh = s.slice(i) } else if (i === 0) { en = ''; zh = s } }
+  return { amount, unit, en: en.replace(/[\s,]+$/, '').trim(), zh: zh.trim(), ko: '' }
+}
+
+// —— 2. 食材库（175 种左右，一次取完放内存）——
+let cache = null
+export function loadIngredientIndex() {
+  if (!supabase) return Promise.resolve({ list: [], byId: new Map() })
+  if (!cache) {
+    cache = supabase.from('ingredients').select('id, name_key, name, description, image_url, merged_into')
+      .then(({ data, error }) => {
+        if (error) throw error
+        const byId = new Map(data.map((i) => [i.id, i]))
+        const list = data
+          .map((i) => ({ ...i, target: i.merged_into && byId.get(i.merged_into) ? i.merged_into : i.id }))
+          .flatMap((i) => [
+            i.name_key && { key: i.name_key.toLowerCase(), id: i.target, han: false },
+            ...['en', 'zh', 'ko'].map((l) => i.name?.[l] && { key: String(i.name[l]).toLowerCase(), id: i.target, han: HAN.test(i.name[l]) || /[가-힣]/.test(i.name[l]) }),
+          ])
+          .filter((x) => x && x.key.length >= (x.han ? 1 : 2))
+          .sort((a, b) => b.key.length - a.key.length)
+        return { list, byId }
+      })
+      .catch((e) => { cache = null; throw e })
+  }
+  return cache
+}
+
+// —— 3. 在一段文字里找出所有食材词，切成片段（只给食材词本身加下划线）——
+export function segment(text, index) {
+  if (!text || !index?.list?.length) return [{ text }]
+  const low = text.toLowerCase()
+  const taken = new Array(text.length).fill(false)
+  const hits = []
+  for (const k of index.list) {
+    let from = 0
+    while (true) {
+      const at = low.indexOf(k.key, from)
+      if (at < 0) break
+      const end = at + k.key.length
+      const okBound = k.han || ((at === 0 || !/[a-z]/.test(low[at - 1])) && (end === low.length || !/[a-z]/.test(low[end])))
+      if (okBound && !taken.slice(at, end).some(Boolean)) {
+        for (let i = at; i < end; i++) taken[i] = true
+        hits.push({ at, end, id: k.id })
+      }
+      from = at + 1
+    }
+  }
+  hits.sort((a, b) => a.at - b.at)
+  const out = []
+  let pos = 0
+  for (const h of hits) {
+    if (h.at > pos) out.push({ text: text.slice(pos, h.at) })
+    out.push({ text: text.slice(h.at, h.end), id: h.id })
+    pos = h.end
+  }
+  if (pos < text.length) out.push({ text: text.slice(pos) })
+  return out
+}
+
+// —— 4. 联盟平台识别与声明文字 ——
+export function platformOf(url) {
+  if (!url) return null
+  if (/coupang\.com/.test(url)) return 'coupang'
+  if (/oliveyoung\.co\.kr/.test(url)) return 'oliveyoung'
+  if (/iherb\.com|iherb\.co/.test(url)) return 'iherb'
+  return 'other'
+}
+export const PLATFORM_LABEL = { coupang: 'Coupang', oliveyoung: 'Olive Young', iherb: 'iHerb', other: 'Buy' }
+// 韩国法规要求的대가성 문구（固定用韩文，按平台官方要求的写法）
+export const DISCLOSURE_KO = {
+  coupang: '이 포스팅은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.',
+  oliveyoung: '이 포스팅은 올리브영 쇼핑 큐레이터 활동의 일환으로, 구매 시 일정 금액의 수수료를 제공받습니다.',
+  iherb: '이 페이지에는 아이허브 제휴 링크가 포함되어 있으며, 구매 시 일정 금액의 수수료를 제공받습니다.',
+  other: '이 페이지에는 제휴 링크가 포함되어 있으며, 구매 시 일정 금액의 수수료를 제공받을 수 있습니다.',
+}

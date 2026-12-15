@@ -9,6 +9,7 @@ export const LANGS = [
 // 界面文字。内容（菜谱标题等）的三语存在数据库的 jsonb 字段里，用 pick() 取。
 const DICT = {
   zh: {
+    'ingredient.detail': '详情', 'ingredient.affiliateNote': '购买按钮含联盟链接，通过链接购买不影响你的价格。',
     'nav.rankings': '排行榜', 'rank.title': '排行榜', 'rank.subtitle': '我们亲自用过、比过之后排出来的榜单。', 'rank.other': '其他',
     'rank.all': '全部榜单 →', 'rank.name': '榜单名称', 'rank.category': '大品类', 'rank.blurb': '一句话说明（可空）', 'rank.hide': '隐藏这个榜单',
     'rank.reason': '上榜理由（可空）', 'rank.addProduct': '加入产品', 'rank.pick': '选择一个产品…', 'rank.add': '新建榜单', 'rank.confirmDelete': '确定删除这个榜单？',
@@ -29,7 +30,7 @@ const DICT = {
     'recipe.ingredients': '推荐食材', 'recipe.kitchenware': '推荐厨具', 'recipe.method': '做法',
     'recipe.bookmark': '收藏', 'recipe.bookmarked': '已收藏', 'recipe.edit': '编辑', 'recipe.noRatings': '还没有评分',
     'recipe.ratings': '个评分', 'recipe.signInToRate': '登录后可以评分和收藏', 'recipe.notFound': '找不到这道菜谱。',
-    'product.buy': '去 Coupang 购买', 'product.buyGeneric': '去购买', 'product.usedIn': '用到它的菜谱', 'product.specs': '规格',
+    'product.buy': '去 Coupang 购买', 'product.buyOn': '去购买 ·', 'product.buyGeneric': '去购买', 'product.usedIn': '用到它的菜谱', 'product.specs': '规格',
     'product.affiliate': '本页含联盟链接，你通过链接购买时本站可能获得佣金，不影响你的价格。', 'product.notFound': '找不到这个产品。',
     'ingredient.ranking': '推荐商品', 'ingredient.sortRecommended': '推荐', 'ingredient.sortUnit': '每 100g 最便宜',
     'ingredient.sortSales': '销量最高', 'ingredient.per100': '/ 100g', 'ingredient.sold': '已售', 'ingredient.none': '还没有关联商品。',
@@ -55,6 +56,7 @@ const DICT = {
     'common.loading': '加载中…', 'common.error': '出错了：',
   },
   en: {
+    'ingredient.detail': 'Details', 'ingredient.affiliateNote': 'Buy buttons are affiliate links. Buying through them doesn’t change your price.',
     'nav.rankings': 'Rankings', 'rank.title': 'Rankings', 'rank.subtitle': 'Ranked by hand after we used and compared them ourselves.', 'rank.other': 'Other',
     'rank.all': 'All rankings →', 'rank.name': 'Ranking name', 'rank.category': 'Category', 'rank.blurb': 'One-line description (optional)', 'rank.hide': 'Hide this ranking',
     'rank.reason': 'Why it ranks (optional)', 'rank.addProduct': 'Add a product', 'rank.pick': 'Choose a product…', 'rank.add': 'New ranking', 'rank.confirmDelete': 'Delete this ranking?',
@@ -75,7 +77,7 @@ const DICT = {
     'recipe.ingredients': 'Ingredients', 'recipe.kitchenware': 'Kitchenware', 'recipe.method': 'Method',
     'recipe.bookmark': 'Bookmark', 'recipe.bookmarked': 'Bookmarked', 'recipe.edit': 'Edit', 'recipe.noRatings': 'No ratings yet',
     'recipe.ratings': 'ratings', 'recipe.signInToRate': 'Sign in to rate and bookmark', 'recipe.notFound': 'Recipe not found.',
-    'product.buy': 'Buy on Coupang', 'product.buyGeneric': 'Buy', 'product.usedIn': 'Used in recipes', 'product.specs': 'Specs',
+    'product.buy': 'Buy on Coupang', 'product.buyOn': 'Buy on', 'product.buyGeneric': 'Buy', 'product.usedIn': 'Used in recipes', 'product.specs': 'Specs',
     'product.affiliate': 'This page contains affiliate links. We may earn a commission at no extra cost to you.', 'product.notFound': 'Product not found.',
     'ingredient.ranking': 'Ranking', 'ingredient.sortRecommended': 'Recommended', 'ingredient.sortUnit': 'Cheapest per 100 g',
     'ingredient.sortSales': 'Best selling', 'ingredient.per100': '/ 100 g', 'ingredient.sold': 'Sold', 'ingredient.none': 'No products linked yet.',
@@ -101,6 +103,7 @@ const DICT = {
     'common.loading': 'Loading…', 'common.error': 'Something went wrong: ',
   },
   ko: {
+    'ingredient.detail': '자세히', 'ingredient.affiliateNote': '구매 버튼은 제휴 링크이며, 가격에는 영향이 없습니다.',
     'nav.rankings': '랭킹', 'rank.title': '랭킹', 'rank.subtitle': '직접 써보고 비교한 뒤 매긴 순위입니다.', 'rank.other': '기타',
     'rank.all': '전체 랭킹 →', 'rank.name': '랭킹 이름', 'rank.category': '대분류', 'rank.blurb': '한 줄 설명 (선택)', 'rank.hide': '이 랭킹 숨기기',
     'rank.reason': '선정 이유 (선택)', 'rank.addProduct': '상품 추가', 'rank.pick': '상품 선택…', 'rank.add': '새 랭킹', 'rank.confirmDelete': '이 랭킹을 삭제할까요?',
@@ -121,7 +124,7 @@ const DICT = {
     'recipe.ingredients': '추천 재료', 'recipe.kitchenware': '추천 주방용품', 'recipe.method': '만드는 법',
     'recipe.bookmark': '북마크', 'recipe.bookmarked': '북마크됨', 'recipe.edit': '편집', 'recipe.noRatings': '아직 평점이 없어요',
     'recipe.ratings': '개 평점', 'recipe.signInToRate': '로그인하면 평점과 북마크를 남길 수 있어요', 'recipe.notFound': '레시피를 찾을 수 없어요.',
-    'product.buy': '쿠팡에서 구매', 'product.buyGeneric': '구매하기', 'product.usedIn': '이 상품을 쓰는 레시피', 'product.specs': '사양',
+    'product.buy': '쿠팡에서 구매', 'product.buyOn': '구매하기 ·', 'product.buyGeneric': '구매하기', 'product.usedIn': '이 상품을 쓰는 레시피', 'product.specs': '사양',
     'product.affiliate': '이 페이지에는 제휴 링크가 있어 구매 시 사이트가 수수료를 받을 수 있습니다. 가격에는 영향이 없습니다.', 'product.notFound': '상품을 찾을 수 없어요.',
     'ingredient.ranking': '추천 상품', 'ingredient.sortRecommended': '추천순', 'ingredient.sortUnit': '100g당 최저가',
     'ingredient.sortSales': '판매량순', 'ingredient.per100': '/ 100g', 'ingredient.sold': '판매', 'ingredient.none': '연결된 상품이 아직 없어요.',

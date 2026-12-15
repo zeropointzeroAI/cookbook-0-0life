@@ -1,0 +1,167 @@
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { useI18n } from '../lib/i18n.jsx'
+import { useAsync } from '../lib/useAsync.js'
+import { getIngredientRankings, imgUrl } from '../lib/api.js'
+import { loadIngredientIndex, parseLine, segment, platformOf, PLATFORM_LABEL, DISCLOSURE_KO } from '../lib/ingredients.js'
+import { scaleLine } from '../lib/scale.js'
+import { Price } from './Cards.jsx'
+import { CloseIcon } from './Icons.jsx'
+
+const fmtAmount = (amount, factor) => (amount ? scaleLine(amount, factor) : '')
+
+// 购买按钮：平台名 + 价格；没有链接就不显示
+function BuyButton({ url, product, small }) {
+  const { lang } = useI18n()
+  if (!url) return null
+  const pf = platformOf(url)
+  const price = product?.product?.price
+  const fmt = price ? new Intl.NumberFormat(lang === 'zh' ? 'zh-CN' : lang, { style: 'currency', currency: product.product.currency || 'KRW', maximumFractionDigits: 0 }).format(price) : ''
+  return (
+    <a href={url} target="_blank" rel="sponsored noopener noreferrer" onClick={(e) => e.stopPropagation()}
+      className={`inline-flex items-center justify-center gap-1.5 rounded-full bg-primary text-white whitespace-nowrap hover:brightness-95 ${small ? 'min-h-9 px-3 text-[13px]' : 'min-h-10 px-3.5 text-[14px]'}`}>
+      {PLATFORM_LABEL[pf]}{fmt && <span className="opacity-90">{fmt}</span>}
+    </a>
+  )
+}
+
+// 食材小窗：电脑上贴着点击的词弹出；手机上从底部弹出
+function IngredientPopover({ ing, ranking, anchor, onClose }) {
+  const { t, pick } = useI18n()
+  const ref = useRef(null)
+  const [pos, setPos] = useState(null)
+  const mobile = window.matchMedia('(max-width: 639px)').matches
+  useLayoutEffect(() => {
+    if (mobile || !anchor || !ref.current) return
+    const r = anchor.getBoundingClientRect(), w = ref.current.offsetWidth, h = ref.current.offsetHeight
+    let left = Math.min(Math.max(12, r.left), innerWidth - w - 12)
+    let top = r.bottom + 8
+    if (top + h > innerHeight - 12) top = Math.max(12, r.top - h - 8)
+    setPos({ left, top })
+  }, [anchor, mobile])
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === 'Escape') onClose() }
+    const onDown = (e) => { if (ref.current && !ref.current.contains(e.target) && e.target !== anchor) onClose() }
+    const onScroll = () => { if (!mobile) onClose() }
+    addEventListener('keydown', onKey); addEventListener('pointerdown', onDown); addEventListener('scroll', onScroll, { passive: true })
+    ref.current?.focus()
+    return () => { removeEventListener('keydown', onKey); removeEventListener('pointerdown', onDown); removeEventListener('scroll', onScroll) }
+  }, [anchor, onClose, mobile])
+
+  const name = pick(ing.name) || ing.name_key
+  const other = ing.name?.en && ing.name.en !== name ? ing.name.en : ing.name_key !== name.toLowerCase() ? ing.name_key : ''
+  const top3 = (ranking ?? []).slice(0, 3)
+  const best = top3[0]
+  const body = (
+    <div ref={ref} tabIndex={-1} role="dialog" aria-label={name}
+      className={mobile
+        ? 'fixed left-0 right-0 bottom-0 z-[60] bg-card rounded-t-2xl p-5 pb-[max(20px,env(safe-area-inset-bottom))] shadow-[0_-10px_40px_rgba(0,0,0,.2)] outline-none'
+        : 'fixed z-[60] w-[320px] card p-4 shadow-xl outline-none'}
+      style={mobile ? undefined : { left: pos?.left ?? -9999, top: pos?.top ?? -9999 }}>
+      {mobile && <div className="mx-auto mb-4 h-1.5 w-10 rounded-full bg-line" />}
+      <div className="flex items-center gap-3">
+        {ing.image_url
+          ? <img src={imgUrl(ing.image_url)} alt="" className="w-14 h-14 rounded-full object-cover bg-bg border border-line" />
+          : <span className="w-14 h-14 rounded-full bg-bg border border-line grid place-items-center font-serif text-xl text-muted">{name.slice(0, 1).toUpperCase()}</span>}
+        <div className="min-w-0 flex-1">
+          <p className="font-serif text-[22px] leading-tight truncate">{name}</p>
+          {other && <p className="text-sm text-muted truncate">{other}</p>}
+        </div>
+        <button className="w-9 h-9 grid place-items-center text-muted" aria-label="Close" onClick={onClose}><CloseIcon width={18} /></button>
+      </div>
+      {ing.description && <p className="mt-3 text-[15px] text-muted leading-relaxed line-clamp-3">{ing.description}</p>}
+      {top3.length > 0 && (
+        <ol className="mt-3 grid gap-1.5">
+          {top3.map((r, k) => (
+            <li key={r.product.id}>
+              <Link to={`/products/${r.product.id}`} onClick={onClose} className="flex items-center gap-2 text-[14px] hover:text-primary">
+                <span className={`font-serif w-9 shrink-0 ${k === 0 ? 'text-primary' : 'text-muted'}`}>No.{k + 1}</span>
+                <span className="truncate flex-1">{pick(r.product.title)}</span>
+                <span className="text-muted shrink-0"><Price product={r.product.product} /></span>
+              </Link>
+            </li>
+          ))}
+        </ol>
+      )}
+      <div className="mt-4 flex gap-2">
+        <Link to={`/ingredients/${ing.id}`} onClick={onClose} className="btn-outline flex-1 min-h-10 text-sm">{t('ingredient.detail')} →</Link>
+        {best?.product?.product?.affiliate_url && <div className="flex-1 grid"><BuyButton url={best.product.product.affiliate_url} product={best.product} /></div>}
+      </div>
+    </div>
+  )
+  return mobile ? <><div className="fixed inset-0 z-[59] bg-ink/30" onClick={onClose} />{body}</> : body
+}
+
+// 一段名称：只有食材词是可点的下划线按钮
+function Name({ parts, onPick }) {
+  return parts.map((p, i) => p.id
+    ? <button key={i} type="button" className="text-left underline decoration-dotted decoration-[1.5px] decoration-ink/60 underline-offset-[5px] bg-primary/[0.07] rounded-sm px-0.5 -mx-0.5 hover:decoration-primary hover:text-primary"
+        onClick={(e) => onPick(p.id, e.currentTarget)}>{p.text}</button>
+    : <span key={i}>{p.text}</span>)
+}
+
+// 食材清单：份量一列、名称一列（只有食材词有下划线）、右侧购买按钮
+export default function IngredientList({ lines, factor }) {
+  const { t, lang } = useI18n()
+  const idx = useAsync(() => loadIngredientIndex(), [])
+  const rows = useMemo(() => lines.map(parseLine), [lines])
+
+  // 每行的名称切片 + 用到的食材
+  const segs = useMemo(() => rows.map((r) => ({
+    en: segment(r.en, idx.data), zh: segment(r.zh, idx.data), ko: segment(r.ko, idx.data),
+  })), [rows, idx.data])
+  const ids = useMemo(() => {
+    const s = new Set()
+    segs.forEach((x) => [...x.en, ...x.zh, ...x.ko].forEach((p) => p.id && s.add(p.id)))
+    return [...s].sort()
+  }, [segs])
+  const rank = useAsync(() => getIngredientRankings(ids), [ids.join(',')])
+  const [open, setOpen] = useState(null) // { id, anchor }
+
+  const firstId = (k) => [...segs[k].en, ...segs[k].zh, ...segs[k].ko].find((p) => p.id)?.id
+  const buyFor = (k) => {
+    const r = rows[k]
+    if (r.buy === false) return null
+    if (r.buy?.url) return { url: r.buy.url, product: null }
+    const id = firstId(k)
+    const best = id && rank.data?.get(id)?.[0]
+    return best?.product?.product?.affiliate_url ? { url: best.product.product.affiliate_url, product: best.product } : null
+  }
+  const buys = rows.map((_, k) => buyFor(k))
+  const pickIng = (id, anchor) => setOpen((o) => (o?.id === id && o.anchor === anchor ? null : { id, anchor }))
+  const platforms = [...new Set(buys.filter(Boolean).map((b) => platformOf(b.url)))]
+
+  return (
+    <div className="card overflow-hidden">
+      <ul className="divide-y divide-line">
+        {rows.map((r, k) => {
+          // 主语言一行、另一种语言小字一行
+          const mainKey = lang === 'zh' && r.zh ? 'zh' : lang === 'ko' && r.ko ? 'ko' : r.en ? 'en' : 'zh'
+          const subKey = mainKey === 'zh' ? (r.en ? 'en' : null) : (r.zh ? 'zh' : null)
+          return (
+            <li key={k} className="grid grid-cols-[4.5rem_minmax(0,1fr)] sm:grid-cols-[6rem_minmax(0,1fr)_auto] gap-x-3 items-start sm:items-center px-4 sm:px-5 py-3.5">
+              <span className="font-mono text-[14px] sm:text-[15px] leading-tight tabular-nums">
+                {fmtAmount(r.amount, factor)}{r.unit && <span className="text-muted"> {r.unit}</span>}
+              </span>
+              <span className="min-w-0 leading-snug">
+                <span className="block text-[16px] sm:text-[17px]"><Name parts={segs[k][mainKey]} onPick={pickIng} /></span>
+                {subKey && <span className="block text-[13px] sm:text-[14px] text-muted mt-0.5"><Name parts={segs[k][subKey]} onPick={pickIng} /></span>}
+                {buys[k] && <span className="sm:hidden mt-2 flex no-print"><BuyButton url={buys[k].url} product={buys[k].product} small /></span>}
+              </span>
+              <span className="no-print hidden sm:block">{buys[k] && <BuyButton url={buys[k].url} product={buys[k].product} small />}</span>
+            </li>
+          )
+        })}
+      </ul>
+      {platforms.length > 0 && (
+        <div className="px-4 sm:px-5 py-3 border-t border-line text-[13px] text-muted grid gap-1 no-print">
+          <p>{t('ingredient.affiliateNote')}</p>
+          {platforms.map((p) => <p key={p} lang="ko">{DISCLOSURE_KO[p]}</p>)}
+        </div>
+      )}
+      {open && idx.data?.byId.get(open.id) && (
+        <IngredientPopover ing={idx.data.byId.get(open.id)} ranking={rank.data?.get(open.id)} anchor={open.anchor} onClose={() => setOpen(null)} />
+      )}
+    </div>
+  )
+}
