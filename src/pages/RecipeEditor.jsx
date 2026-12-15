@@ -122,16 +122,16 @@ export default function RecipeEditor() {
   }
 
   // AI 翻译：只填空着的语言，不覆盖你手动写的
-  async function translate() {
-    const from = lang
-    const targets = ['zh', 'en', 'ko'].filter((l) => l !== from)
+  const [aiDown, setAiDown] = useState(false)
+  async function translate(from = lang, targets = ['zh', 'en', 'ko'].filter((l) => l !== from), auto = false) {
     const texts = []
     const slots = []
     const want = (obj, where) => { if (obj[from]?.trim()) targets.forEach((to) => { if (!obj[to]?.trim()) { slots.push({ where, to }); texts.push({ to, text: obj[from] }) } }) }
     want(title, ['title']); want(summary, ['summary'])
     ings.forEach((x) => want(x.name, ['ing', x.k]))
     steps.forEach((s) => want(s.text, ['step', s.k]))
-    if (!texts.length) { setMsg({ type: 'ok', text: t('editor.nothingToTranslate') }); return }
+    if (!texts.length) { if (!auto) setMsg({ type: 'ok', text: t('editor.nothingToTranslate') }); return }
+    if (auto && aiDown) return
     setBusy('ai'); setMsg(null)
     try {
       const { data, error } = await supabase.functions.invoke('translate', { body: { from, items: texts } })
@@ -147,6 +147,7 @@ export default function RecipeEditor() {
       })
       setMsg({ type: 'ok', text: t('editor.translated') })
     } catch {
+      setAiDown(true)
       setMsg({ type: 'error', text: t('editor.aiUnavailable') })
     }
     setBusy('')
@@ -222,12 +223,12 @@ export default function RecipeEditor() {
       <div className="sticky top-[64px] z-20 -mx-4 sm:mx-0 mt-6 px-4 sm:px-4 py-3 bg-bg/95 backdrop-blur border-y sm:border sm:rounded-xl border-line flex flex-wrap items-center gap-2">
         <span className="text-sm text-muted mr-1">{t('editor.writingIn')}</span>
         {['zh', 'en', 'ko'].map((l) => (
-          <button key={l} type="button" onClick={() => setLang(l)}
+          <button key={l} type="button" disabled={busy === 'ai'} onClick={() => { if (l === lang) return; const from = lang; setLang(l); translate(from, [l], true) }}
             className={`min-h-10 px-3.5 rounded-full border text-sm ${lang === l ? 'bg-ink text-white border-ink' : 'border-line bg-card'}`}>
             {langName(l)} <span className={lang === l ? 'opacity-70' : 'text-muted'}>{progress[l]}%</span>
           </button>
         ))}
-        <button type="button" className="btn-outline min-h-10 text-sm ml-auto" disabled={!!busy} onClick={translate}>
+        <button type="button" className="btn-outline min-h-10 text-sm ml-auto" disabled={!!busy} onClick={() => translate()}>
           {busy === 'ai' ? t('editor.translating') : t('editor.aiTranslate')}
         </button>
       </div>
