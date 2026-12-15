@@ -5,7 +5,12 @@ import { useI18n } from '../lib/i18n.jsx'
 import { imgUrl } from '../lib/api.js'
 import { platformOf } from '../lib/ingredients.js'
 import { toNumber } from '../lib/importParse.js'
+import { parsePackage } from '../lib/cost.js'
+
+// 从商品名自动读出的包装量，显示成灰色提示
+const autoPack = (p) => { const x = parsePackage(Object.values(p.title ?? {}).join(' ')); return x ? (x.kind === 'mass' ? `${x.value}g` : `${x.value}×`) : '' }
 import { TrashIcon } from './Icons.jsx'
+import ImagePicker from './ImagePicker.jsx'
 
 const one = (x) => (Array.isArray(x) ? x[0] : x)
 
@@ -20,14 +25,14 @@ export default function ProductManager({ reloadKey }) {
 
   async function load() {
     const { data, error } = await supabase.from('items')
-      .select('id, title, status, cover_url, created_at, product_details(price, affiliate_url, brand)')
+      .select('id, title, status, cover_url, created_at, product_details(price, affiliate_url, brand, specs)')
       .eq('type', 'product').order('created_at', { ascending: false })
     if (error) { setMsg(error.message); return }
     setList(data.map((x) => ({ ...x, d: one(x.product_details) ?? {} })))
   }
   useEffect(() => { load() }, [reloadKey]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const val = (p, f) => edits[p.id]?.[f] ?? (f === 'cover_url' ? p.cover_url ?? '' : p.d[f] ?? '')
+  const val = (p, f) => edits[p.id]?.[f] ?? (f === 'cover_url' ? p.cover_url ?? '' : f === 'package' ? p.d.specs?.package ?? '' : p.d[f] ?? '')
   const edit = (id, f, v) => setEdits((e) => ({ ...e, [id]: { ...e[id], [f]: v } }))
 
   async function save(p) {
@@ -36,6 +41,7 @@ export default function ProductManager({ reloadKey }) {
     const url = (e.affiliate_url ?? p.d.affiliate_url ?? '').trim()
     const { error } = await supabase.from('product_details').upsert({
       item_id: p.id, price: toNumber(e.price ?? p.d.price), affiliate_url: url || null, platform: url ? platformOf(url) : null,
+      specs: { ...(p.d.specs ?? {}), package: (e.package ?? p.d.specs?.package ?? '').trim() || undefined },
     })
     let err = error
     if (!err && e.cover_url !== undefined) err = (await supabase.from('items').update({ cover_url: e.cover_url.trim() || null }).eq('id', p.id)).error
@@ -83,10 +89,11 @@ export default function ProductManager({ reloadKey }) {
                   <Link to={`/products/${p.id}`} className="flex-1 min-w-0 font-medium leading-snug hover:text-primary line-clamp-2">{pick(p.title)}</Link>
                   {hidden && <span className="shrink-0 text-[12px] px-2 py-0.5 rounded-full bg-line text-muted">{t('pm.hidden')}</span>}
                 </div>
-                <div className="grid grid-cols-2 sm:grid-cols-[7rem_minmax(0,1fr)_minmax(0,1fr)] gap-2">
+                <div className="grid grid-cols-2 sm:grid-cols-[7rem_9rem_minmax(0,1fr)_minmax(0,1fr)] gap-2">
                   <input className="input text-sm" inputMode="numeric" value={val(p, 'price')} onChange={(e) => edit(p.id, 'price', e.target.value)} placeholder={t('imp.price')} aria-label={t('imp.price')} />
-                  <input className="input text-sm" type="url" value={val(p, 'affiliate_url')} onChange={(e) => edit(p.id, 'affiliate_url', e.target.value)} placeholder={t('imp.link')} aria-label={t('imp.link')} />
-                  <input className="input text-sm col-span-2 sm:col-span-1" type="url" value={val(p, 'cover_url')} onChange={(e) => edit(p.id, 'cover_url', e.target.value)} placeholder={t('imp.image')} aria-label={t('imp.image')} />
+                  <input className="input text-sm" value={val(p, 'package')} onChange={(e) => edit(p.id, 'package', e.target.value)} placeholder={autoPack(p) || t('pm.package')} title={t('pm.package')} aria-label={t('pm.package')} />
+                  <input className="input text-sm col-span-2 sm:col-span-1" type="url" value={val(p, 'affiliate_url')} onChange={(e) => edit(p.id, 'affiliate_url', e.target.value)} placeholder={t('imp.link')} aria-label={t('imp.link')} />
+                  <div className="col-span-2 sm:col-span-1"><ImagePicker value={val(p, 'cover_url')} onChange={(v) => edit(p.id, 'cover_url', v)} /></div>
                 </div>
                 <div className="flex flex-wrap gap-2 items-center">
                   {dirty && <button type="button" className="btn-primary min-h-9 text-sm" disabled={busy === p.id} onClick={() => save(p)}>{t('pm.save')}</button>}
