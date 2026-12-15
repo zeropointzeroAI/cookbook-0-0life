@@ -5,84 +5,64 @@ import { parseLine } from '../lib/ingredients.js'
 import { scaleLine } from '../lib/scale.js'
 import { enFirst } from './IngredientList.jsx'
 
-// 打印 / PDF 专用的紧凑版面：A4 宽 190mm，目标 2 页以内
-// data-block 标记可以安全分页的块（PDF 切页时用）
-const PrintSheet = forwardRef(function PrintSheet({ item, recipe, lines, steps, factor, servings }, ref) {
-  const { t, lang, pick } = useI18n()
-  const [title, titleSub] = enFirst(item.title, lang)
-  const summary = pick(item.summary)
+// 打印 / PDF 专用版面（照原版 PDF 的样式）：
+// 第 1 页：品牌、标题「English | 中文」、信息行、居中图片、Ingredients
+// 第 2 页：Method（每步英文在前、中文/韩文紧跟其后）
+// data-block 标记可以安全分页的块；data-page 标记必须另起一页的块
+const DIFF = { easy: 'Easy', medium: 'Medium', hard: 'Hard' }
 
-  // 食材按小组拆开
-  const groups = []
-  for (const l of lines) {
-    if (l && typeof l === 'object' && l.group) { groups.push({ name: enFirst(l.group, lang), rows: [] }); continue }
-    if (!groups.length) groups.push({ name: null, rows: [] })
-    groups[groups.length - 1].rows.push(parseLine(l))
-  }
-  const rowName = (r) => {
-    const obj = { en: r.en, zh: r.zh, ko: r.ko }
-    return enFirst(obj, lang)
-  }
+const PrintSheet = forwardRef(function PrintSheet({ item, recipe, lines, steps, factor, servings }, ref) {
+  const { lang } = useI18n()
+  const [title, titleSub] = enFirst(item.title, lang)
+  const cat = (item.categories ?? []).find((c) => c.slug !== 'no-sugar')
   const meta = [
+    cat && (cat.name?.en || cat.name?.zh),
     recipe?.minutes && `${recipe.minutes} min`,
-    recipe?.difficulty && t(`difficulty.${recipe.difficulty}`),
-    servings && `${t('recipe.servings')} ${servings}`,
+    recipe?.difficulty && DIFF[recipe.difficulty],
+    servings && `serves ${servings}`,
   ].filter(Boolean).join(' · ')
 
   return (
     <div ref={ref} className="print-sheet" lang={lang}>
-      <div data-block className="ps-head">
-        {item.cover_url && <img src={imgUrl(item.cover_url)} alt="" crossOrigin="anonymous" />}
-        <div>
-          <p className="ps-brand">0.0 Cook</p>
-          <h1>{title}</h1>
-          {titleSub && <p className="ps-sub">{titleSub}</p>}
-          {summary && <p className="ps-summary">{summary}</p>}
+      <div className="ps-page1">
+        <div data-block className="ps-head">
+          <p className="ps-brand">0.0 Cook · 零点生活</p>
+          <h1>{title}{titleSub && <> | {titleSub}</>}</h1>
           {meta && <p className="ps-meta">{meta}</p>}
+          {item.cover_url && <img src={imgUrl(item.cover_url)} alt="" crossOrigin="anonymous" />}
         </div>
+
+        {lines.length > 0 && (
+          <section className="ps-ings">
+            <h2 data-block>Ingredients</h2>
+            <ul>
+              {lines.map((l, k) => {
+                if (l && typeof l === 'object' && l.group) {
+                  const [g1, g2] = enFirst(l.group, lang)
+                  return <li key={k} data-block className="ps-group">{g1}{g2 && <span> {g2}</span>}</li>
+                }
+                const r = parseLine(l)
+                const [a, b] = enFirst({ en: r.en, zh: r.zh, ko: r.ko }, lang)
+                const amt = [r.amount ? scaleLine(r.amount, factor) : '', r.unit].filter(Boolean).join(' ')
+                return <li key={k} data-block>{amt && `${amt} `}{a}{b && ` / ${b}`}</li>
+              })}
+            </ul>
+          </section>
+        )}
       </div>
 
-      {groups.length > 0 && (
-        <section data-block className="ps-ings">
-          <h2>{t('recipe.ingredientList')}</h2>
-          <div className="ps-cols">
-            {groups.map((g, gi) => (
-              <div key={gi} className="ps-group">
-                {g.name && <h3>{g.name[0]}{g.name[1] && <span> {g.name[1]}</span>}</h3>}
-                <ul>
-                  {g.rows.map((r, k) => {
-                    const [a, b] = rowName(r)
-                    return (
-                      <li key={k}>
-                        <span className="ps-amt">{r.amount ? scaleLine(r.amount, factor) : ''}{r.unit ? ` ${r.unit}` : ''}</span>
-                        <span>{a}{b && <em> {b}</em>}</span>
-                      </li>
-                    )
-                  })}
-                </ul>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
-
       {steps.length > 0 && (
-        <section className="ps-steps">
-          <h2 data-block>{t('recipe.method')}</h2>
+        <section className="ps-steps" data-page>
+          <h2 data-block>Method</h2>
           <ol>
             {steps.map((s, k) => (
               <li key={k} data-block>
-                <span className="ps-num">{k + 1}</span>
-                <div>
-                  <p>{s[0].replace(/​/g, '')}</p>
-                  {s[1] && <p className="ps-native">{s[1].replace(/​/g, '')}</p>}
-                </div>
+                <b>{k + 1}.</b> {s[0].replace(/​/g, '')}{s[1] && <> {s[1].replace(/​/g, '')}</>}
               </li>
             ))}
           </ol>
         </section>
       )}
-      <p data-block className="ps-foot">zeropointzeroai.github.io/cookbook-0-0life</p>
     </div>
   )
 })
@@ -95,12 +75,13 @@ const PAGE_H = 277 * MM
 
 // 让版面落在 pages 页以内：太长就把版面放宽、再整体缩小（最小 80%）。
 // 返回缩放比例 s；此时版面宽度是 190/s mm，缩小 s 倍后正好 190mm 宽。
-export function fitSheet(el, pages = 2) {
+export function fitSheet(el) {
+  const parts = [el.querySelector('.ps-page1'), el.querySelector('[data-page]')].filter(Boolean)
   let s = 1
   for (let i = 0; i < 3; i++) {
     el.style.width = `${190 / s}mm`
-    const h = el.scrollHeight * s
-    const max = PAGE_H * pages * 0.97
+    const h = Math.max(...parts.map((p) => p.scrollHeight)) * s
+    const max = PAGE_H * 0.97
     if (h <= max) break
     s = Math.max(0.8, s * (max / h))
     if (s === 0.8) { el.style.width = `${190 / s}mm`; break }
@@ -133,11 +114,16 @@ export async function saveSheetPdf(el, filename) {
     const pageH = PAGE_H / s // 一页能放多少「未缩放」像素
     // 每个块的上边缘都是安全的分页点：下一页从一个完整的块开始
     const cuts = [...el.querySelectorAll('[data-block]')].map((b) => Math.floor(b.getBoundingClientRect().top - top) - 2)
+    const forced = [...el.querySelectorAll('[data-page]')].map((b) => Math.floor(b.getBoundingClientRect().top - top))
     const breaks = [0]
-    while (total - breaks[breaks.length - 1] > pageH) {
+    for (;;) {
       const start = breaks[breaks.length - 1]
-      const ok = cuts.filter((c) => c > start + 40 && c <= start + pageH)
-      breaks.push(ok.length ? Math.max(...ok) : start + pageH)
+      const nextForced = forced.find((f) => f > start + 40)
+      const limit = Math.min(start + pageH, nextForced ?? Infinity)
+      if (limit >= total) break
+      if (nextForced != null && nextForced <= start + pageH) { breaks.push(nextForced); continue }
+      const ok = cuts.filter((c) => c > start + 40 && c <= limit)
+      breaks.push(ok.length ? Math.max(...ok) : limit)
     }
     breaks.push(total)
 
@@ -145,14 +131,20 @@ export async function saveSheetPdf(el, filename) {
     const k = canvas.height / total
     const mmPerPx = 190 / canvas.width
     const pdf = new jsPDF({ unit: 'mm', format: 'a4' })
-    for (let i = 0; i < breaks.length - 1; i++) {
+    const pages = breaks.length - 1
+    for (let i = 0; i < pages; i++) {
       const y0 = Math.round(breaks[i] * k), y1 = Math.round(breaks[i + 1] * k)
       if (y1 - y0 < 4) continue
       const part = document.createElement('canvas')
       part.width = canvas.width; part.height = y1 - y0
       part.getContext('2d').drawImage(canvas, 0, y0, canvas.width, y1 - y0, 0, 0, canvas.width, y1 - y0)
       if (i > 0) pdf.addPage()
-      pdf.addImage(part.toDataURL('image/jpeg', 0.9), 'JPEG', 10, 10, 190, (y1 - y0) * mmPerPx)
+      // 超出页面高度时整页略微缩小，保证底部不被切掉
+      let w = 190, h = (y1 - y0) * mmPerPx
+      if (h > 275) { w = w * (275 / h); h = 275 }
+      pdf.addImage(part.toDataURL('image/jpeg', 0.9), 'JPEG', 10 + (190 - w) / 2, 10, w, h)
+      pdf.setFontSize(8); pdf.setTextColor(120)
+      pdf.text(`${i + 1} / ${pages}`, 105, 292, { align: 'center' })
     }
     pdf.save(filename)
     return breaks.length - 1
