@@ -185,7 +185,7 @@ export default function IngredientList({ lines, factor }) {
           const k = e.i
           const r = rows[k]
           // 中文、韩语界面：英语在前，本国语言小字在后（方便看不懂中文/韩语的孩子）
-          const native = lang === 'zh' ? (r.zh ? 'zh' : null) : lang === 'ko' ? (r.ko ? 'ko' : r.zh ? 'zh' : null) : (r.zh ? 'zh' : null)
+          const native = lang === 'zh' ? (r.zh ? 'zh' : null) : lang === 'ko' ? (r.ko ? 'ko' : r.zh ? 'zh' : null) : null
           const mainKey = r.en ? 'en' : native || 'zh'
           const subKey = mainKey === 'en' ? native : null
           return (
