@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Link, NavLink, useLocation } from 'react-router-dom'
 import { useI18n, LANGS } from '../lib/i18n.jsx'
 import { useAuth } from '../lib/auth.jsx'
@@ -90,8 +91,9 @@ export default function Header() {
           <AccountMenu />
         </div>
       </div>
-      {drawer && (
-        <div className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label="Menu">
+      {/* 菜单直接挂到页面最外层：顶栏的毛玻璃效果会把 fixed 元素限制在顶栏里 */}
+      {drawer && createPortal(
+        <div className="fixed inset-0 z-[80]" role="dialog" aria-modal="true" aria-label="Menu">
           <div className="absolute inset-0 bg-ink/30" onClick={() => setDrawer(false)} />
           <nav className="absolute left-0 top-0 bottom-0 w-[min(320px,85vw)] bg-bg p-6 flex flex-col gap-1 shadow-xl">
             <div className="flex items-center justify-between mb-6">
@@ -102,7 +104,8 @@ export default function Header() {
               <NavLink key={l.to} to={l.to} end className={({ isActive }) => `px-3 py-3 rounded-md text-lg ${isActive ? 'bg-card text-primary' : 'hover:bg-card'}`}>{l.label}</NavLink>
             ))}
           </nav>
-        </div>
+        </div>,
+        document.body,
       )}
     </header>
   )
