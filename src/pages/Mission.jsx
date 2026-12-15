@@ -38,6 +38,12 @@ export default function Mission() {
         ))}
       </section>
 
+      {/* 「0糖0添加」的标准 */}
+      <section className="mt-12 card p-6 sm:p-8 max-w-4xl">
+        <h2 className="font-serif text-[24px] sm:text-[28px] leading-tight">{t('mission.ruleTitle')}</h2>
+        <p className="mt-3 text-[17px] leading-relaxed text-muted">{t('mission.rule')}</p>
+      </section>
+
       {/* 无糖无添加推荐 */}
       <section className="mt-16 sm:mt-24">
         <div className="flex flex-wrap items-baseline justify-between gap-3 pb-4 border-b border-line">

@@ -9,6 +9,7 @@ export const LANGS = [
 // 界面文字。内容（菜谱标题等）的三语存在数据库的 jsonb 字段里，用 pick() 取。
 const DICT = {
   zh: {
+    'mission.ruleTitle': "「0糖0添加」怎么算", 'mission.rule': "不加糖，需要甜味时用无糖代糖；也不用人工添加剂（防腐剂、色素、增味剂）。传统发酵调料可以用：酿造酱油、醋、盐、大酱等，只要配料表干净。比如酱油要选配料只有大豆、小麦、盐、水的酿造酱油。", 
     'editor.group': "小组", 'editor.addGroup': "加一个小组（如「用料」「腌肉料」）", 
     'cost.used': "这次做菜花费", 'cost.buy': "第一次需要买齐", 'cost.row': "本次 ≈ {v}", 'cost.how': "「这次花费」按用量占整包的比例估算，剩下的材料还能接着做；「买齐」是按整包价格算的。", 'cost.unknown': "有 {n} 样不知道包装量，没算进花费。", 'cost.missing': "有 {n} 样没有关联商品，没算进去。", 'pm.package': "包装量（如 400g / 10个）", 
     'img.upload': "上传图片", 'img.hint': "点击选择图片，或者选中后按 Ctrl+V 粘贴截图，也可以把图片拖进来", 'img.placeholder': "点 + 上传 / Ctrl+V 粘贴截图 / 图片网址", 
@@ -62,6 +63,7 @@ const DICT = {
     'common.loading': '加载中…', 'common.error': '出错了：',
   },
   en: {
+    'mission.ruleTitle': "What “0 sugar, 0 additives” means", 'mission.rule': "No added sugar — use a sugar-free sweetener when a recipe needs sweetness — and no artificial additives (preservatives, colourings, flavour enhancers). Traditional fermented seasonings are fine — naturally brewed soy sauce, vinegar, salt, doenjang — as long as the label is clean. For soy sauce, pick one made only from soybeans, wheat, salt and water.", 
     'editor.group': "Group", 'editor.addGroup': "Add a group (e.g. “Ingredients”, “Marinade”)", 
     'cost.used': "Cost of this dish", 'cost.buy': "To buy everything first", 'cost.row': "this dish ≈ {v}", 'cost.how': "“Cost of this dish” counts only the share of each package you use — the rest is left for next time. “To buy” is the full package prices.", 'cost.unknown': "{n} item(s) have no package size, so they aren’t counted.", 'cost.missing': "{n} item(s) have no linked product.", 'pm.package': "Package size (e.g. 400g / 10 pcs)", 
     'img.upload': "Upload image", 'img.hint': "Click to choose an image, or focus and press Ctrl+V to paste a screenshot, or drop an image here", 'img.placeholder': "+ to upload / Ctrl+V a screenshot / image URL", 
@@ -115,6 +117,7 @@ const DICT = {
     'common.loading': 'Loading…', 'common.error': 'Something went wrong: ',
   },
   ko: {
+    'mission.ruleTitle': "「설탕 0·첨가물 0」의 기준", 'mission.rule': "설탕은 넣지 않고 단맛이 필요하면 무설탕 감미료를 써요. 인공 첨가물(보존료, 색소, 향미증진제)도 쓰지 않아요. 양조간장, 식초, 소금, 된장 같은 전통 발효 양념은 성분표가 깨끗하면 괜찮아요. 간장은 대두·밀·소금·물로만 만든 양조간장을 골라요.", 
     'editor.group': "묶음", 'editor.addGroup': "묶음 추가 (예: 「재료」「고기 밑간」)", 
     'cost.used': "이번 요리 비용", 'cost.buy': "처음에 다 사려면", 'cost.row': "이번 ≈ {v}", 'cost.how': "「이번 요리 비용」은 한 통 중 실제로 쓰는 만큼만 계산해요. 남은 재료로 다음에 또 만들 수 있어요. 「다 사려면」은 한 통 가격 기준이에요.", 'cost.unknown': "포장 용량을 모르는 {n}개는 비용에 넣지 않았어요.", 'cost.missing': "연결된 상품이 없는 {n}개는 빠졌어요.", 'pm.package': "포장 용량 (예: 400g / 10개)", 
     'img.upload': "이미지 올리기", 'img.hint': "눌러서 이미지를 고르거나, 선택 후 Ctrl+V로 캡처를 붙여넣거나, 이미지를 끌어다 놓으세요", 'img.placeholder': "+ 업로드 / Ctrl+V 캡처 붙여넣기 / 이미지 주소", 
