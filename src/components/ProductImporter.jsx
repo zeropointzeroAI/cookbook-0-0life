@@ -5,6 +5,7 @@ import { listCategories } from '../lib/api.js'
 import { parseProducts, langOf, isPlainCoupang, toNumber } from '../lib/importParse.js'
 import { platformOf } from '../lib/ingredients.js'
 import { TrashIcon } from './Icons.jsx'
+import ImagePicker from './ImagePicker.jsx'
 
 const norm = (s) => String(s || '').replace(/\s+/g, ' ').trim().toLowerCase()
 
@@ -151,16 +152,16 @@ export default function ProductImporter({ onDone }) {
                   <button type="button" className="w-10 h-10 grid place-items-center text-muted hover:text-primary" aria-label="Delete" onClick={() => setRows(rows.filter((x) => x.k !== r.k))}><TrashIcon width={16} /></button>
                 </div>
                 {r.dup && <p className="text-[13px] text-primary pl-6">{t('imp.dup')}</p>}
-                <div className="grid grid-cols-2 sm:grid-cols-[7rem_8rem_minmax(0,1fr)] gap-2 pl-6">
+                <div className="grid grid-cols-2 sm:grid-cols-[7rem_8rem_minmax(0,1fr)] gap-2 pl-6 [&>select]:sm:col-start-1">
                   <input className="input text-sm" inputMode="numeric" value={r.price} onChange={(e) => set(r.k, { price: e.target.value })} placeholder={t('imp.price')} aria-label={t('imp.price')} />
                   <input className="input text-sm" value={r.brand} onChange={(e) => set(r.k, { brand: e.target.value })} placeholder={t('imp.brand')} aria-label={t('imp.brand')} />
                   <input className={`input text-sm col-span-2 sm:col-span-1 ${!r.url && r.on ? '!border-primary/50' : ''}`} type="url" value={r.url} onChange={(e) => set(r.k, { url: e.target.value })} placeholder={t('imp.link')} aria-label={t('imp.link')} />
-                  <input className="input text-sm col-span-2 sm:col-span-1" type="url" value={r.image} onChange={(e) => set(r.k, { image: e.target.value })} placeholder={t('imp.image')} aria-label={t('imp.image')} />
-                  <select className="input text-sm" value={r.cat} onChange={(e) => set(r.k, { cat: e.target.value })} aria-label={t('imp.cat')}>
+                  <div className="col-span-2 sm:col-span-3"><ImagePicker value={r.image} onChange={(v) => set(r.k, { image: v })} /></div>
+                  <select className="input text-sm sm:col-span-1" value={r.cat} onChange={(e) => set(r.k, { cat: e.target.value })} aria-label={t('imp.cat')}>
                     <option value="">{t('imp.useDefault')}</option>
                     {cats.map((c) => <option key={c.id} value={c.id}>{pick(c.name)}</option>)}
                   </select>
-                  <input className="input text-sm" list="imp-ings" value={r.ing} onChange={(e) => set(r.k, { ing: e.target.value })} placeholder={t('imp.ing')} aria-label={t('imp.ing')} />
+                  <input className="input text-sm sm:col-span-2" list="imp-ings" value={r.ing} onChange={(e) => set(r.k, { ing: e.target.value })} placeholder={t('imp.ing')} aria-label={t('imp.ing')} />
                 </div>
               </li>
             ))}

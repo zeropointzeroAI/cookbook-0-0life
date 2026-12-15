@@ -6,6 +6,7 @@ import { imgUrl } from '../lib/api.js'
 import { platformOf } from '../lib/ingredients.js'
 import { toNumber } from '../lib/importParse.js'
 import { TrashIcon } from './Icons.jsx'
+import ImagePicker from './ImagePicker.jsx'
 
 const one = (x) => (Array.isArray(x) ? x[0] : x)
 
@@ -86,7 +87,7 @@ export default function ProductManager({ reloadKey }) {
                 <div className="grid grid-cols-2 sm:grid-cols-[7rem_minmax(0,1fr)_minmax(0,1fr)] gap-2">
                   <input className="input text-sm" inputMode="numeric" value={val(p, 'price')} onChange={(e) => edit(p.id, 'price', e.target.value)} placeholder={t('imp.price')} aria-label={t('imp.price')} />
                   <input className="input text-sm" type="url" value={val(p, 'affiliate_url')} onChange={(e) => edit(p.id, 'affiliate_url', e.target.value)} placeholder={t('imp.link')} aria-label={t('imp.link')} />
-                  <input className="input text-sm col-span-2 sm:col-span-1" type="url" value={val(p, 'cover_url')} onChange={(e) => edit(p.id, 'cover_url', e.target.value)} placeholder={t('imp.image')} aria-label={t('imp.image')} />
+                  <div className="col-span-2 sm:col-span-1"><ImagePicker value={val(p, 'cover_url')} onChange={(v) => edit(p.id, 'cover_url', v)} /></div>
                 </div>
                 <div className="flex flex-wrap gap-2 items-center">
                   {dirty && <button type="button" className="btn-primary min-h-9 text-sm" disabled={busy === p.id} onClick={() => save(p)}>{t('pm.save')}</button>}
