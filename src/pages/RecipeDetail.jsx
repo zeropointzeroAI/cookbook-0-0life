@@ -4,7 +4,7 @@ import { useI18n } from '../lib/i18n.jsx'
 import { useAuth } from '../lib/auth.jsx'
 import { useAsync } from '../lib/useAsync.js'
 import { getItem, getLinkedProducts, getMyBookmark, setBookmark, getRatings, rate, imgUrl } from '../lib/api.js'
-import IngredientList from '../components/IngredientList.jsx'
+import IngredientList, { enFirst } from '../components/IngredientList.jsx'
 import { Byline, CategoryLabel, Meta, Price, Rating } from '../components/Cards.jsx'
 import { PrinterIcon, DownloadIcon, PencilIcon, BookmarkIcon, StarIcon, MinusIcon, PlusIcon } from '../components/Icons.jsx'
 
@@ -66,7 +66,7 @@ function MiniProduct({ link }) {
 
 export default function RecipeDetail() {
   const { id } = useParams()
-  const { t, pick } = useI18n()
+  const { t, pick, lang } = useI18n()
   const { session, isAdmin } = useAuth()
   const item = useAsync(() => getItem(id), [id])
   const links = useAsync(() => getLinkedProducts(id), [id])
@@ -84,7 +84,7 @@ export default function RecipeDetail() {
   const canEdit = !!session && (isAdmin || it.author?.id === session.user.id)
   const base = r?.servings || 1
   const factor = servings ? servings / base : 1
-  const steps = Array.isArray(r?.steps) ? r.steps.map((s) => (typeof s === 'string' ? s : pick(s?.text))) : []
+  const steps = Array.isArray(r?.steps) ? r.steps.map((s) => (typeof s === 'string' ? [s, ''] : enFirst(s?.text, lang))) : []
   const prodLinks = links.data ?? []
   const byRole = (role) => prodLinks.filter((l) => l.role === role)
 
@@ -117,7 +117,10 @@ export default function RecipeDetail() {
                 {steps.map((s, k) => (
                   <li key={k} className="grid grid-cols-[2.5rem_minmax(0,1fr)] gap-2">
                     <span className="font-serif text-[34px] leading-none text-primary">{k + 1}</span>
-                    <p className="text-[19px] sm:text-[21px] leading-relaxed whitespace-pre-line">{s.replace(/​/g, '')}</p>
+                    <div>
+                      <p className="text-[19px] sm:text-[21px] leading-relaxed whitespace-pre-line">{s[0].replace(/​/g, '')}</p>
+                      {s[1] && <p className="mt-2 text-[16px] sm:text-[18px] leading-relaxed text-muted whitespace-pre-line">{s[1].replace(/​/g, '')}</p>}
+                    </div>
                   </li>
                 ))}
               </ol>
@@ -141,8 +144,8 @@ export default function RecipeDetail() {
 
           {lines.length > 0 && (
             <section className="mt-8">
-              <h3 className="eyebrow !text-muted">{t('recipe.ingredientList')}</h3>
-              <div className="mt-4"><IngredientList lines={lines} factor={factor} /></div>
+              {!lines[0]?.group && <h3 className="eyebrow !text-muted mb-4">{t('recipe.ingredientList')}</h3>}
+              <div><IngredientList lines={lines} factor={factor} /></div>
             </section>
           )}
 
