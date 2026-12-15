@@ -3,8 +3,8 @@ import { Link, useParams } from 'react-router-dom'
 import { useI18n } from '../lib/i18n.jsx'
 import { useAuth } from '../lib/auth.jsx'
 import { useAsync } from '../lib/useAsync.js'
-import { getItem, getLinkedProducts, getIngredientLinks, getMyBookmark, setBookmark, getRatings, rate, imgUrl } from '../lib/api.js'
-import { scaleLine, splitBilingual } from '../lib/scale.js'
+import { getItem, getLinkedProducts, getMyBookmark, setBookmark, getRatings, rate, imgUrl } from '../lib/api.js'
+import IngredientList from '../components/IngredientList.jsx'
 import { Byline, CategoryLabel, Meta, Price, Rating } from '../components/Cards.jsx'
 import { PrinterIcon, DownloadIcon, BookmarkIcon, StarIcon, MinusIcon, PlusIcon } from '../components/Icons.jsx'
 
@@ -71,7 +71,6 @@ export default function RecipeDetail() {
   const links = useAsync(() => getLinkedProducts(id), [id])
   const r = item.data?.recipe
   const lines = useMemo(() => (Array.isArray(r?.ingredients) ? r.ingredients.map((x) => (typeof x === 'string' ? x : x?.text ?? '')) : []), [r])
-  const ingLinks = useAsync(() => getIngredientLinks(lines), [lines])
   const [servings, setServings] = useState(null)
   useEffect(() => { if (r?.servings) setServings(r.servings) }, [r?.servings])
 
@@ -140,24 +139,11 @@ export default function RecipeDetail() {
           {lines.length > 0 && (
             <section className="mt-8">
               <h3 className="eyebrow !text-muted">{t('recipe.ingredientList')}</h3>
-              <ul className="mt-4 card divide-y divide-line">
-                {lines.map((line, k) => {
-                  const { main, sub } = splitBilingual(scaleLine(line, factor))
-                  const ingId = ingLinks.data?.get(k)
-                  const text = <><span className="text-ink">{main}</span>{sub && <span className="text-muted"> / {sub}</span>}</>
-                  return (
-                    <li key={k} className="px-5 py-4 text-[17px] leading-snug">
-                      {ingId
-                        ? <Link to={`/ingredients/${ingId}`} className="underline decoration-dotted decoration-ink/50 underline-offset-[6px] hover:decoration-primary">{text}</Link>
-                        : text}
-                    </li>
-                  )
-                })}
-              </ul>
+              <div className="mt-4"><IngredientList lines={lines} factor={factor} /></div>
             </section>
           )}
 
-          {['ingredient', 'kitchenware'].map((role) => byRole(role).length > 0 && (
+          {['kitchenware'].map((role) => byRole(role).length > 0 && (
             <section key={role} className="mt-10">
               <h3 className="eyebrow !text-muted pb-3 border-b border-line">{t(role === 'ingredient' ? 'recipe.ingredients' : 'recipe.kitchenware')}</h3>
               <div className="mt-2 grid">{byRole(role).map((l) => <MiniProduct key={l.product.id} link={l} />)}</div>

@@ -5,6 +5,7 @@ import { useAsync } from '../lib/useAsync.js'
 import { getItem, getRecipesUsing, imgUrl } from '../lib/api.js'
 import { Byline, Price, Rating, RecipeCard } from '../components/Cards.jsx'
 import { ExternalIcon } from '../components/Icons.jsx'
+import { platformOf, PLATFORM_LABEL, DISCLOSURE_KO } from '../lib/ingredients.js'
 
 export default function ProductDetail() {
   const { id } = useParams()
@@ -19,7 +20,7 @@ export default function ProductDetail() {
   const it = item.data
   const p = it.product ?? {}
   const specs = Object.entries(p.specs ?? {})
-  const isCoupang = /coupang\.com/.test(p.affiliate_url || '')
+  const pf = platformOf(p.affiliate_url)
   return (
     <main className="max-w-[1400px] mx-auto px-4 sm:px-8 py-10 sm:py-16">
       <Link to="/products" className="text-muted text-lg">← {t('list.products')}</Link>
@@ -37,9 +38,10 @@ export default function ProductDetail() {
           {p.affiliate_url && (
             <>
               <a href={p.affiliate_url} target="_blank" rel="sponsored noopener noreferrer" className="btn-primary min-h-14 px-7 text-lg mt-8">
-                {isCoupang ? t('product.buy') : t('product.buyGeneric')} <ExternalIcon />
+                {pf && pf !== 'other' ? `${t('product.buyOn')} ${PLATFORM_LABEL[pf]}` : t('product.buyGeneric')} <ExternalIcon />
               </a>
               <p className="mt-3 text-[13px] text-muted max-w-md">{t('product.affiliate')}</p>
+              <p lang="ko" className="mt-1 text-[13px] text-muted max-w-md">{DISCLOSURE_KO[pf]}</p>
             </>
           )}
           {pick(it.summary) && <p className="mt-8 text-[17px] leading-relaxed whitespace-pre-line">{pick(it.summary)}</p>}
