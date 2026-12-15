@@ -3,14 +3,14 @@ import { useI18n } from '../lib/i18n.jsx'
 import { imgUrl } from '../lib/api.js'
 import { Price } from './Cards.jsx'
 
-// 排行榜的一格：左上角 No.1 ~ No.8
+// 排行榜的一格：图片右上方只写数字 1 ~ 8
 function RankTile({ entry, n }) {
   const { pick } = useI18n()
   const p = entry.product
   return (
     <Link to={`/products/${p.id}`} className="group block min-w-0">
-      <div className="flex items-baseline justify-between gap-2 pb-2">
-        <span className="font-serif text-[16px] sm:text-[22px] leading-none">No.{n}</span>
+      <div className="flex justify-end pb-1.5 sm:pb-2">
+        <span className="text-[14px] sm:text-[17px] leading-none tabular-nums">{n}</span>
       </div>
       <div className="relative aspect-square overflow-hidden rounded-lg bg-white border border-line">
         {p.cover_url

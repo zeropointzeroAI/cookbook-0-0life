@@ -75,7 +75,7 @@ function IngredientPopover({ ing, ranking, anchor, onClose }) {
           {top3.map((r, k) => (
             <li key={r.product.id}>
               <Link to={`/products/${r.product.id}`} onClick={onClose} className="flex items-center gap-2 text-[14px] hover:text-primary">
-                <span className={`font-serif w-9 shrink-0 ${k === 0 ? 'text-primary' : 'text-muted'}`}>No.{k + 1}</span>
+                <span className={`w-5 shrink-0 tabular-nums ${k === 0 ? 'text-primary' : 'text-muted'}`}>{k + 1}</span>
                 <span className="truncate flex-1">{pick(r.product.title)}</span>
                 <span className="text-muted shrink-0"><Price product={r.product.product} /></span>
               </Link>
