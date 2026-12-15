@@ -93,7 +93,7 @@ export default function RankingEditor() {
             <ol className="grid gap-2">
               {r.entries.map((e, j) => (
                 <li key={e.product.id} className="grid grid-cols-[3rem_3rem_minmax(0,1fr)_auto] gap-3 items-center rounded-lg border border-line px-3 py-2 bg-bg/50">
-                  <span className="font-serif text-xl">No.{j + 1}</span>
+                  <span className="text-xl tabular-nums">{j + 1}</span>
                   {e.product.cover_url ? <img src={imgUrl(e.product.cover_url)} alt="" className="w-12 h-12 rounded object-cover" /> : <span className="w-12 h-12 rounded bg-line" />}
                   <div className="min-w-0 grid gap-1">
                     <span className="truncate">{pick(e.product.title)}</span>
