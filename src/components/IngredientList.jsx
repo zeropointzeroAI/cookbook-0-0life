@@ -93,6 +93,14 @@ function IngredientPopover({ ing, ranking, anchor, onClose }) {
   return mobile ? <><div className="fixed inset-0 z-[59] bg-ink/30" onClick={onClose} />{body}</> : body
 }
 
+// 英语在前、本国语言在后；只有一种语言时只显示那一种
+export function enFirst(obj, lang) {
+  const en = (obj?.en ?? '').trim()
+  const nat = lang === 'en' ? '' : (obj?.[lang] ?? '').trim()
+  if (en && nat && en !== nat) return [en, nat]
+  return [en || nat || obj?.zh || obj?.ko || '', '']
+}
+
 // 每行按钮下面的小字：这次用掉多少钱
 function CostNote({ c, money, t }) {
   if (!c || c.status !== 'ok') return null
@@ -111,7 +119,10 @@ function Name({ parts, onPick }) {
 export default function IngredientList({ lines, factor }) {
   const { t, lang } = useI18n()
   const idx = useAsync(() => loadIngredientIndex(), [])
-  const rows = useMemo(() => lines.map(parseLine), [lines])
+  // 小组标题（如「用料」「腌肉料」）和普通食材行分开：rows 只放食材行
+  const isGroup = (l) => l && typeof l === 'object' && l.group
+  const entries = useMemo(() => { let i = 0; return lines.map((l) => (isGroup(l) ? { g: l.group } : { i: i++ })) }, [lines])
+  const rows = useMemo(() => lines.filter((l) => !isGroup(l)).map(parseLine), [lines])
 
   // 每行的名称切片 + 用到的食材
   const segs = useMemo(() => rows.map((r) => ({
@@ -162,12 +173,24 @@ export default function IngredientList({ lines, factor }) {
   return (
     <div className="card overflow-hidden">
       <ul className="divide-y divide-line">
-        {rows.map((r, k) => {
-          // 主语言一行、另一种语言小字一行
-          const mainKey = lang === 'zh' && r.zh ? 'zh' : lang === 'ko' && r.ko ? 'ko' : r.en ? 'en' : 'zh'
-          const subKey = mainKey === 'zh' ? (r.en ? 'en' : null) : (r.zh ? 'zh' : null)
+        {entries.map((e, n) => {
+          if (e.g) {
+            const [main, sub] = enFirst(e.g, lang)
+            return (
+              <li key={`g${n}`} className="px-4 sm:px-5 pt-5 pb-2 bg-bg/60">
+                <span className="font-serif text-[19px] sm:text-[21px] leading-tight">{main}</span>
+                {sub && <span className="ml-2 text-[14px] text-muted">{sub}</span>}
+              </li>
+            )
+          }
+          const k = e.i
+          const r = rows[k]
+          // 中文、韩语界面：英语在前，本国语言小字在后（方便看不懂中文/韩语的孩子）
+          const native = lang === 'zh' ? (r.zh ? 'zh' : null) : lang === 'ko' ? (r.ko ? 'ko' : r.zh ? 'zh' : null) : (r.zh ? 'zh' : null)
+          const mainKey = r.en ? 'en' : native || 'zh'
+          const subKey = mainKey === 'en' ? native : null
           return (
-            <li key={k} className="grid grid-cols-[4.5rem_minmax(0,1fr)] sm:grid-cols-[6rem_minmax(0,1fr)_auto] gap-x-3 items-start sm:items-center px-4 sm:px-5 py-3.5">
+            <li key={`l${n}`} className="grid grid-cols-[4.5rem_minmax(0,1fr)] sm:grid-cols-[6rem_minmax(0,1fr)_auto] gap-x-3 items-start sm:items-center px-4 sm:px-5 py-3.5">
               <span className="font-mono text-[14px] sm:text-[15px] leading-tight tabular-nums">
                 {fmtAmount(r.amount, factor)}{r.unit && <span className="text-muted"> {r.unit}</span>}
               </span>

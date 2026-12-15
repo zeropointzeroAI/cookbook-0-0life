@@ -9,6 +9,7 @@ export const LANGS = [
 // 界面文字。内容（菜谱标题等）的三语存在数据库的 jsonb 字段里，用 pick() 取。
 const DICT = {
   zh: {
+    'editor.group': "小组", 'editor.addGroup': "加一个小组（如「用料」「腌肉料」）", 
     'cost.used': "这次做菜花费", 'cost.buy': "第一次需要买齐", 'cost.row': "本次 ≈ {v}", 'cost.how': "「这次花费」按用量占整包的比例估算，剩下的材料还能接着做；「买齐」是按整包价格算的。", 'cost.unknown': "有 {n} 样不知道包装量，没算进花费。", 'cost.missing': "有 {n} 样没有关联商品，没算进去。", 'pm.package': "包装量（如 400g / 10个）", 
     'img.upload': "上传图片", 'img.hint': "点击选择图片，或者选中后按 Ctrl+V 粘贴截图，也可以把图片拖进来", 'img.placeholder': "点 + 上传 / Ctrl+V 粘贴截图 / 图片网址", 
     'mission.nav': "我们的使命", 'mission.eyebrow': "Our Mission", 'mission.title': "0糖，0加工，0难度。", 'mission.lead': "我们相信好好吃饭不需要复杂。用真正的食材，少一点糖和添加剂，花不多的时间，就能做出全家都爱吃的一餐。", 'mission.p1.title': "0糖", 'mission.p1.body': "不额外加糖。甜味来自水果、蔬菜和食材本身。", 'mission.p2.title': "0加工", 'mission.p2.body': "选用看得懂配料表的原型食材，少用香肠、调味包和含添加剂的半成品。", 'mission.p3.title': "0难度", 'mission.p3.body': "步骤少、厨具常见，下班后或周末和孩子一起，都能轻松完成。", 'mission.clean': "0糖0添加推荐", 'mission.cleanNote': "完全 0 糖 · 0 添加", 'mission.cleanEmpty': "还没有标记为「0糖0添加」的菜谱。在编辑菜谱时勾选这个分类，就会出现在这里。", 'mission.more': "更多菜谱", 'mission.all': "全部菜谱", 
@@ -61,6 +62,7 @@ const DICT = {
     'common.loading': '加载中…', 'common.error': '出错了：',
   },
   en: {
+    'editor.group': "Group", 'editor.addGroup': "Add a group (e.g. “Ingredients”, “Marinade”)", 
     'cost.used': "Cost of this dish", 'cost.buy': "To buy everything first", 'cost.row': "this dish ≈ {v}", 'cost.how': "“Cost of this dish” counts only the share of each package you use — the rest is left for next time. “To buy” is the full package prices.", 'cost.unknown': "{n} item(s) have no package size, so they aren’t counted.", 'cost.missing': "{n} item(s) have no linked product.", 'pm.package': "Package size (e.g. 400g / 10 pcs)", 
     'img.upload': "Upload image", 'img.hint': "Click to choose an image, or focus and press Ctrl+V to paste a screenshot, or drop an image here", 'img.placeholder': "+ to upload / Ctrl+V a screenshot / image URL", 
     'mission.nav': "Our Mission", 'mission.eyebrow': "Our Mission", 'mission.title': "0 sugar. 0 processing. 0 hassle.", 'mission.lead': "We believe eating well doesn’t have to be complicated. Real ingredients, less sugar and fewer additives, and not much time — that’s all it takes to make a meal the whole family loves.", 'mission.p1.title': "0 sugar", 'mission.p1.body': "No added sugar. Sweetness comes from fruit, vegetables and the ingredients themselves.", 'mission.p2.title': "0 processing", 'mission.p2.body': "Whole ingredients with labels you can read — fewer sausages, seasoning packets and ready-made mixes full of additives.", 'mission.p3.title': "0 hassle", 'mission.p3.body': "Few steps and everyday kitchen tools, so it works after work or on a weekend with the kids.", 'mission.clean': "0 sugar, 0 additives", 'mission.cleanNote': "Zero sugar · zero additives", 'mission.cleanEmpty': "No recipes are tagged “0 sugar, 0 additives” yet. Tick that category when editing a recipe and it will appear here.", 'mission.more': "More recipes", 'mission.all': "All recipes", 
@@ -113,6 +115,7 @@ const DICT = {
     'common.loading': 'Loading…', 'common.error': 'Something went wrong: ',
   },
   ko: {
+    'editor.group': "묶음", 'editor.addGroup': "묶음 추가 (예: 「재료」「고기 밑간」)", 
     'cost.used': "이번 요리 비용", 'cost.buy': "처음에 다 사려면", 'cost.row': "이번 ≈ {v}", 'cost.how': "「이번 요리 비용」은 한 통 중 실제로 쓰는 만큼만 계산해요. 남은 재료로 다음에 또 만들 수 있어요. 「다 사려면」은 한 통 가격 기준이에요.", 'cost.unknown': "포장 용량을 모르는 {n}개는 비용에 넣지 않았어요.", 'cost.missing': "연결된 상품이 없는 {n}개는 빠졌어요.", 'pm.package': "포장 용량 (예: 400g / 10개)", 
     'img.upload': "이미지 올리기", 'img.hint': "눌러서 이미지를 고르거나, 선택 후 Ctrl+V로 캡처를 붙여넣거나, 이미지를 끌어다 놓으세요", 'img.placeholder': "+ 업로드 / Ctrl+V 캡처 붙여넣기 / 이미지 주소", 
     'mission.nav': "우리의 미션", 'mission.eyebrow': "Our Mission", 'mission.title': "설탕 0, 가공 0, 어려움 0.", 'mission.lead': "잘 먹는 건 복잡하지 않아도 된다고 믿어요. 진짜 재료로, 설탕과 첨가물은 줄이고, 시간은 조금만 들여서 온 가족이 좋아하는 한 끼를 만들어요.", 'mission.p1.title': "설탕 0", 'mission.p1.body': "설탕을 따로 넣지 않아요. 단맛은 과일, 채소, 재료 자체에서 나와요.", 'mission.p2.title': "가공 0", 'mission.p2.body': "성분표를 읽을 수 있는 원재료를 써요. 소시지, 양념 팩, 첨가물이 든 반조리 식품은 줄여요.", 'mission.p3.title': "어려움 0", 'mission.p3.body': "단계는 적고 도구는 평범해서, 퇴근 후나 주말에 아이와 함께도 쉽게 만들 수 있어요.", 'mission.clean': "설탕 0·첨가물 0 추천", 'mission.cleanNote': "설탕 0 · 첨가물 0", 'mission.cleanEmpty': "아직 「설탕 0·첨가물 0」으로 표시된 레시피가 없어요. 레시피를 수정할 때 이 분류를 선택하면 여기에 나와요.", 'mission.more': "레시피 더 보기", 'mission.all': "전체 레시피", 

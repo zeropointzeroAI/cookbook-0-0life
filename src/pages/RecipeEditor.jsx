@@ -12,9 +12,11 @@ const tri = (v) => ({ zh: v?.zh ?? '', en: v?.en ?? '', ko: v?.ko ?? '' })
 const key = () => crypto.randomUUID()
 const newIng = () => ({ k: key(), amount: '', unit: '', name: L3(), buyMode: 'auto', buyUrl: '' })
 const newStep = () => ({ k: key(), text: L3() })
+const newGroup = (name = L3()) => ({ k: key(), group: true, name, amount: '', unit: '', buyMode: 'auto', buyUrl: '' })
 
 // 旧数据（字符串）和新数据（对象）都转成编辑用的行
 function toIngRow(raw) {
+  if (raw && typeof raw === 'object' && raw.group) return newGroup(tri(raw.group))
   const p = parseLine(raw)
   const buy = raw && typeof raw === 'object' ? raw.buy : undefined
   return {
@@ -157,7 +159,7 @@ export default function RecipeEditor() {
     const cleanIngs = ings.filter((x) => x.amount.trim() || Object.values(x.name).some((v) => v.trim()))
     const cleanSteps = steps.filter((s) => Object.values(s.text).some((v) => v.trim()))
     if (!Object.values(title).some((v) => v.trim())) { setMsg({ type: 'error', text: t('editor.needTitle') }); return }
-    if (nextStatus === 'published' && (!cleanIngs.length || !cleanSteps.length)) { setMsg({ type: 'error', text: t('editor.needContent') }); return }
+    if (nextStatus === 'published' && (!cleanIngs.some((x) => !x.group) || !cleanSteps.length)) { setMsg({ type: 'error', text: t('editor.needContent') }); return }
     setBusy('save')
     try {
       const filledLangs = ['zh', 'en', 'ko'].filter((l) => title[l].trim())
@@ -178,7 +180,7 @@ export default function RecipeEditor() {
         item_id: itemId,
         minutes: minutes === '' ? null : Number(minutes),
         difficulty, servings: Number(servings) || 1, cuisine: cuisine.trim() || null,
-        ingredients: cleanIngs.map((x) => ({
+        ingredients: cleanIngs.map((x) => x.group ? { group: tri(x.name) } : ({
           amount: x.amount.trim(), unit: x.unit.trim(), name: tri(x.name),
           ...(x.buyMode === 'none' ? { buy: false } : x.buyMode === 'custom' && x.buyUrl.trim() ? { buy: { url: x.buyUrl.trim() } } : {}),
         })),
@@ -309,7 +311,16 @@ export default function RecipeEditor() {
         )}
 
         <ul className="mt-4 grid gap-3">
-          {ings.map((x, i) => (
+          {ings.map((x, i) => x.group ? (
+            <li key={x.k} className="mt-3 first:mt-0 flex items-center gap-2 border-b-2 border-ink pb-2">
+              <span className="text-[13px] text-muted shrink-0">{t('editor.group')}</span>
+              <input className="input flex-1 font-serif text-xl !bg-transparent" value={x.name[lang]} onChange={(e) => setIng(x.k, { name: { ...x.name, [lang]: e.target.value } })}
+                placeholder={`${ph('用料', 'Ingredients', '재료')} · ${langName(lang)}`} aria-label={t('editor.group')} />
+              <button type="button" className="w-9 h-9 grid place-items-center text-muted" aria-label="Up" onClick={() => setIngs(move(ings, i, -1))}><ArrowUpIcon width={16} /></button>
+              <button type="button" className="w-9 h-9 grid place-items-center text-muted" aria-label="Down" onClick={() => setIngs(move(ings, i, 1))}><ArrowDownIcon width={16} /></button>
+              <button type="button" className="w-9 h-9 grid place-items-center text-muted hover:text-primary" aria-label="Delete" onClick={() => setIngs(ings.filter((y) => y.k !== x.k))}><TrashIcon width={16} /></button>
+            </li>
+          ) : (
             <li key={x.k} className="card p-3 sm:p-4">
               <div className="grid grid-cols-[4.5rem_4.5rem_minmax(0,1fr)] sm:grid-cols-[5.5rem_6rem_minmax(0,1fr)_auto] gap-2 items-center">
                 <input className="input font-mono" value={x.amount} onChange={(e) => setIng(x.k, { amount: e.target.value })} placeholder={t('editor.amount')} aria-label={t('editor.amount')} />
@@ -338,7 +349,10 @@ export default function RecipeEditor() {
           ))}
         </ul>
         <datalist id="units">{['g', 'kg', 'ml', 'L', 'tsp', 'tbsp', 'cup', 'pieces', 'sheets', 'cloves', '个', '片', '勺', '개', '장', '큰술', '작은술'].map((u) => <option key={u} value={u} />)}</datalist>
-        <button type="button" className="btn-outline min-h-10 text-sm mt-3" onClick={() => setIngs([...ings, newIng()])}><PlusIcon width={16} /> {t('editor.addIng')}</button>
+        <div className="flex flex-wrap gap-2 mt-3">
+          <button type="button" className="btn-outline min-h-10 text-sm" onClick={() => setIngs([...ings, newIng()])}><PlusIcon width={16} /> {t('editor.addIng')}</button>
+          <button type="button" className="btn-outline min-h-10 text-sm" onClick={() => setIngs([...ings, newGroup()])}><PlusIcon width={16} /> {t('editor.addGroup')}</button>
+        </div>
       </section>
 
       {/* 步骤 */}
