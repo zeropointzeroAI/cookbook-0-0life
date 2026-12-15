@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useI18n } from '../lib/i18n.jsx'
 import { useAuth } from '../lib/auth.jsx'
 import { useAsync } from '../lib/useAsync.js'
 import { getItem, getLinkedProducts, getMyBookmark, setBookmark, getRatings, rate, imgUrl } from '../lib/api.js'
 import IngredientList, { enFirst } from '../components/IngredientList.jsx'
+import PrintSheet, { printSheet, saveSheetPdf } from '../components/PrintSheet.jsx'
 import { Byline, CategoryLabel, Meta, Price, Rating } from '../components/Cards.jsx'
 import { PrinterIcon, DownloadIcon, PencilIcon, BookmarkIcon, StarIcon, MinusIcon, PlusIcon } from '../components/Icons.jsx'
 
@@ -73,6 +74,15 @@ export default function RecipeDetail() {
   const r = item.data?.recipe
   const lines = useMemo(() => (Array.isArray(r?.ingredients) ? r.ingredients.filter(Boolean) : []), [r])
   const [servings, setServings] = useState(null)
+  const sheetRef = useRef(null)
+  const [pdfBusy, setPdfBusy] = useState(false)
+  async function savePdf() {
+    if (!sheetRef.current || !item.data) return
+    setPdfBusy(true)
+    try { await saveSheetPdf(sheetRef.current, `${(pick(item.data.title) || 'recipe').replace(/[^\p{L}\p{N} _-]/gu, '').trim()}.pdf`) }
+    catch (e) { window.alert(e.message) }
+    setPdfBusy(false)
+  }
   useEffect(() => { if (r?.servings) setServings(r.servings) }, [r?.servings])
 
   useEffect(() => { if (item.data) document.title = `${pick(item.data.title)} · 0.0 Cook` }, [item.data, pick])
@@ -90,13 +100,15 @@ export default function RecipeDetail() {
 
   return (
     <main className="max-w-[1720px] mx-auto px-4 sm:px-8 lg:px-12 py-8 sm:py-14 recipe-page">
-      <div className="grid lg:grid-cols-[minmax(0,1fr)_minmax(0,620px)] gap-10 lg:gap-16 items-start">
+      <PrintSheet ref={sheetRef} item={it} recipe={r} lines={lines} steps={steps} factor={factor} servings={servings || r?.servings} />
+      <div className="grid lg:grid-cols-[minmax(0,1fr)_minmax(0,620px)] lg:grid-rows-[auto_1fr] gap-x-10 lg:gap-x-16 gap-y-10 lg:gap-y-0 items-start">
         {/* 左：图、标题、做法 */}
-        <article className="min-w-0">
+        <article className="min-w-0 lg:col-start-1 lg:row-start-1">
           <div className="flex flex-wrap gap-3 no-print">
-            <button className="btn-outline" onClick={() => window.print()}><PrinterIcon /> {t('recipe.print')}</button>
+            <button className="btn-outline" onClick={() => sheetRef.current && printSheet(sheetRef.current)}><PrinterIcon /> {t('recipe.print')}</button>
+            <button className="btn-outline" disabled={pdfBusy} onClick={savePdf}><DownloadIcon /> {pdfBusy ? t('common.loading') : t('recipe.savePdf')}</button>
             {canEdit && <Link className="btn-outline" to={`/recipes/${it.id}/edit`}><PencilIcon /> {t('recipe.edit')}</Link>}
-            {r?.pdf_url && <a className="btn-outline" href={imgUrl(r.pdf_url)} target="_blank" rel="noreferrer"><DownloadIcon /> {t('recipe.download')}</a>}
+            {r?.pdf_url && <a className="btn-outline" href={imgUrl(r.pdf_url)} target="_blank" rel="noreferrer"><DownloadIcon /> {t('recipe.original')}</a>}
           </div>
           <Link to="/recipes" className="inline-block mt-8 text-muted text-lg no-print">{t('recipe.back')}</Link>
           {it.cover_url && <img src={imgUrl(it.cover_url)} alt="" className="mt-8 w-full aspect-[16/9] object-cover rounded-xl" />}
@@ -110,26 +122,10 @@ export default function RecipeDetail() {
           </div>
           <div className="mt-6"><Meta recipe={r} /></div>
 
-          {steps.length > 0 && (
-            <section className="mt-14">
-              <h2 className="font-serif text-[36px] sm:text-[44px]">{t('recipe.method')}</h2>
-              <ol className="mt-8 grid gap-8">
-                {steps.map((s, k) => (
-                  <li key={k} className="grid grid-cols-[2.5rem_minmax(0,1fr)] gap-2">
-                    <span className="font-serif text-[34px] leading-none text-primary">{k + 1}</span>
-                    <div>
-                      <p className="text-[19px] sm:text-[21px] leading-relaxed whitespace-pre-line">{s[0].replace(/​/g, '')}</p>
-                      {s[1] && <p className="mt-2 text-[16px] sm:text-[18px] leading-relaxed text-muted whitespace-pre-line">{s[1].replace(/​/g, '')}</p>}
-                    </div>
-                  </li>
-                ))}
-              </ol>
-            </section>
-          )}
         </article>
 
         {/* 右：份量、食材、推荐商品（桌面端吸附） */}
-        <aside className="lg:sticky lg:top-[124px] min-w-0">
+        <aside className="lg:sticky lg:top-[124px] min-w-0 lg:col-start-2 lg:row-start-1 lg:row-span-2">
           <h2 className="font-serif text-[30px] sm:text-[38px] leading-tight">{t('recipe.needs')}</h2>
           {r?.servings && (
             <div className="mt-8 pb-6 border-b border-line flex items-center justify-between gap-4 no-print">
@@ -156,6 +152,22 @@ export default function RecipeDetail() {
             </section>
           ))}
         </aside>
+        {steps.length > 0 && (
+          <section className="mt-4 lg:mt-14 min-w-0 lg:col-start-1 lg:row-start-2">
+            <h2 className="font-serif text-[36px] sm:text-[44px]">{t('recipe.method')}</h2>
+            <ol className="mt-8 grid gap-8">
+              {steps.map((s, k) => (
+                <li key={k} className="grid grid-cols-[2.5rem_minmax(0,1fr)] gap-2">
+                  <span className="font-serif text-[34px] leading-none text-primary">{k + 1}</span>
+                  <div>
+                    <p className="text-[19px] sm:text-[21px] leading-relaxed whitespace-pre-line">{s[0].replace(/​/g, '')}</p>
+                    {s[1] && <p className="mt-2 text-[16px] sm:text-[18px] leading-relaxed text-muted whitespace-pre-line">{s[1].replace(/​/g, '')}</p>}
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </section>
+        )}
       </div>
     </main>
   )
