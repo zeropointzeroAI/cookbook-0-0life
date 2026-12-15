@@ -6,7 +6,7 @@ import { useAsync } from '../lib/useAsync.js'
 import { getItem, getLinkedProducts, getMyBookmark, setBookmark, getRatings, rate, imgUrl } from '../lib/api.js'
 import IngredientList from '../components/IngredientList.jsx'
 import { Byline, CategoryLabel, Meta, Price, Rating } from '../components/Cards.jsx'
-import { PrinterIcon, DownloadIcon, BookmarkIcon, StarIcon, MinusIcon, PlusIcon } from '../components/Icons.jsx'
+import { PrinterIcon, DownloadIcon, PencilIcon, BookmarkIcon, StarIcon, MinusIcon, PlusIcon } from '../components/Icons.jsx'
 
 function Stars({ itemId }) {
   const { t } = useI18n()
@@ -67,10 +67,11 @@ function MiniProduct({ link }) {
 export default function RecipeDetail() {
   const { id } = useParams()
   const { t, pick } = useI18n()
+  const { session, isAdmin } = useAuth()
   const item = useAsync(() => getItem(id), [id])
   const links = useAsync(() => getLinkedProducts(id), [id])
   const r = item.data?.recipe
-  const lines = useMemo(() => (Array.isArray(r?.ingredients) ? r.ingredients.map((x) => (typeof x === 'string' ? x : x?.text ?? '')) : []), [r])
+  const lines = useMemo(() => (Array.isArray(r?.ingredients) ? r.ingredients.filter(Boolean) : []), [r])
   const [servings, setServings] = useState(null)
   useEffect(() => { if (r?.servings) setServings(r.servings) }, [r?.servings])
 
@@ -80,6 +81,7 @@ export default function RecipeDetail() {
   if (!item.data) return <main className="max-w-6xl mx-auto px-4 py-16"><p className="card p-6">{t('recipe.notFound')}</p></main>
 
   const it = item.data
+  const canEdit = !!session && (isAdmin || it.author?.id === session.user.id)
   const base = r?.servings || 1
   const factor = servings ? servings / base : 1
   const steps = Array.isArray(r?.steps) ? r.steps.map((s) => (typeof s === 'string' ? s : pick(s?.text))) : []
@@ -93,6 +95,7 @@ export default function RecipeDetail() {
         <article className="min-w-0">
           <div className="flex flex-wrap gap-3 no-print">
             <button className="btn-outline" onClick={() => window.print()}><PrinterIcon /> {t('recipe.print')}</button>
+            {canEdit && <Link className="btn-outline" to={`/recipes/${it.id}/edit`}><PencilIcon /> {t('recipe.edit')}</Link>}
             {r?.pdf_url && <a className="btn-outline" href={imgUrl(r.pdf_url)} target="_blank" rel="noreferrer"><DownloadIcon /> {t('recipe.download')}</a>}
           </div>
           <Link to="/recipes" className="inline-block mt-8 text-muted text-lg no-print">{t('recipe.back')}</Link>

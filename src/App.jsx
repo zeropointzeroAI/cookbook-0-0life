@@ -8,6 +8,7 @@ import Home from './pages/Home.jsx'
 import Login from './pages/Login.jsx'
 import Admin from './pages/Admin.jsx'
 import Browse from './pages/Browse.jsx'
+import RecipeEditor from './pages/RecipeEditor.jsx'
 import RecipeDetail from './pages/RecipeDetail.jsx'
 import ProductDetail from './pages/ProductDetail.jsx'
 import IngredientPage from './pages/IngredientPage.jsx'
@@ -53,7 +54,8 @@ function Shell() {
         <Route path="/login" element={<Login />} />
         <Route path="/admin" element={<Admin />} />
         <Route path="/recipes" element={<Browse type="recipe" />} />
-        <Route path="/recipes/new" element={<Soon title={t('home.add')} />} />
+        <Route path="/recipes/new" element={<RecipeEditor />} />
+        <Route path="/recipes/:id/edit" element={<RecipeEditor />} />
         <Route path="/recipes/:id" element={<RecipeDetail />} />
         <Route path="/products" element={<Browse type="product" />} />
         <Route path="/products/:id" element={<ProductDetail />} />
