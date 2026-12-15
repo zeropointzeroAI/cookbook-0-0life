@@ -9,6 +9,7 @@ import Login from './pages/Login.jsx'
 import Admin from './pages/Admin.jsx'
 import Browse from './pages/Browse.jsx'
 import RecipeEditor from './pages/RecipeEditor.jsx'
+import Mission from './pages/Mission.jsx'
 import RecipeDetail from './pages/RecipeDetail.jsx'
 import ProductDetail from './pages/ProductDetail.jsx'
 import IngredientPage from './pages/IngredientPage.jsx'
@@ -62,6 +63,7 @@ function Shell() {
         <Route path="/ingredients/:id" element={<IngredientPage />} />
         <Route path="/shelf" element={<Shelf />} />
         <Route path="/rankings" element={<Rankings />} />
+        <Route path="/mission" element={<Mission />} />
         <Route path="*" element={<Soon title="404" />} />
       </Routes>
     </>
