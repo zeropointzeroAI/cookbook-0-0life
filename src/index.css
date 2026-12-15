@@ -37,7 +37,8 @@ body { margin: 0; font-family: var(--font-sans); -webkit-font-smoothing: antiali
   header, .no-print { display: none !important; }
   .recipe-page { padding: 0 !important; max-width: none !important; }
   .recipe-page > div { display: block !important; }
-  .recipe-page aside { position: static !important; margin-top: 8mm; break-inside: avoid; }
+  .recipe-page aside { position: static !important; margin-top: 8mm; }
+  .recipe-page aside li { break-inside: avoid; }
   .recipe-page h1 { font-size: 28pt !important; }
   .recipe-page img { max-height: 70mm; object-fit: cover; }
   .recipe-page li, .recipe-page p { font-size: 11pt !important; }
