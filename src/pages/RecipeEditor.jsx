@@ -66,6 +66,7 @@ export default function RecipeEditor() {
   const [ings, setIngs] = useState([newIng(), newIng(), newIng()])
   const [steps, setSteps] = useState([newStep(), newStep()])
   const [status, setStatus] = useState('draft')
+  const [featured, setFeatured] = useState(false)
   const [busy, setBusy] = useState('')
   const [msg, setMsg] = useState(null) // { type: 'error'|'ok', text }
   const [paste, setPaste] = useState(null)
@@ -83,7 +84,7 @@ export default function RecipeEditor() {
       setAuthorId(it.author?.id ?? null)
       setTitle(tri(it.title)); setSummary(tri(it.summary)); setCover(it.cover_url ?? '')
       setMinutes(r.minutes ?? ''); setDifficulty(r.difficulty ?? 'easy'); setServings(r.servings ?? 2); setCuisine(r.cuisine ?? '')
-      setCats(it.categories.map((c) => c.id)); setStatus(it.status)
+      setCats(it.categories.map((c) => c.id)); setStatus(it.status); setFeatured(!!it.featured)
       setIngs(Array.isArray(r.ingredients) && r.ingredients.length ? r.ingredients.map(toIngRow) : [newIng()])
       setSteps(Array.isArray(r.steps) && r.steps.length ? r.steps.map(toStepRow) : [newStep()])
       const filled = ['zh', 'en', 'ko'].find((l) => it.title?.[l])
@@ -165,6 +166,7 @@ export default function RecipeEditor() {
       const filledLangs = ['zh', 'en', 'ko'].filter((l) => title[l].trim())
       const row = {
         type: 'recipe', title, summary, cover_url: cover || null, status: nextStatus,
+        ...(isAdmin ? { featured } : {}),
         source_lang: filledLangs.includes(lang) ? lang : filledLangs[0],
       }
       let itemId = id
@@ -272,6 +274,13 @@ export default function RecipeEditor() {
           </Field>
           <Field label={t('editor.cuisine')}><input className="input" value={cuisine} onChange={(e) => setCuisine(e.target.value)} placeholder="korean / italian" /></Field>
         </div>
+
+        {isAdmin && (
+          <label className="flex items-center gap-3 rounded-lg border border-line bg-bg px-4 py-3 cursor-pointer">
+            <input type="checkbox" className="w-5 h-5 accent-[#CA4B20]" checked={featured} onChange={(e) => setFeatured(e.target.checked)} />
+            <span><span className="font-medium">{t('editor.featured')}</span><span className="block text-[13px] text-muted">{t('editor.featuredHint')}</span></span>
+          </label>
+        )}
 
         {allCats.length > 0 && (
           <div className="grid gap-2">
