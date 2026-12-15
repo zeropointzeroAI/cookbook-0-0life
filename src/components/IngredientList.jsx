@@ -195,8 +195,10 @@ export default function IngredientList({ lines, factor }) {
                 {fmtAmount(r.amount, factor)}{r.unit && <span className="text-muted"> {r.unit}</span>}
               </span>
               <span className="min-w-0 leading-snug">
-                <span className="block text-[16px] sm:text-[17px]"><Name parts={segs[k][mainKey]} onPick={pickIng} /></span>
-                {subKey && <span className="block text-[13px] sm:text-[14px] text-muted mt-0.5"><Name parts={segs[k][subKey]} onPick={pickIng} /></span>}
+                <span className="block text-[16px] sm:text-[17px]">
+                  <Name parts={segs[k][mainKey]} onPick={pickIng} />
+                  {subKey && <span className="text-[14px] sm:text-[15px] text-muted"> · <Name parts={segs[k][subKey]} onPick={pickIng} /></span>}
+                </span>
                 {buys[k] && <span className="sm:hidden mt-2 flex items-center gap-2 no-print"><BuyButton url={buys[k].url} product={buys[k].product} small /><CostNote c={costs[k]} money={money} t={t} /></span>}
               </span>
               <span className="no-print hidden sm:flex flex-col items-end gap-1">{buys[k] && <><BuyButton url={buys[k].url} product={buys[k].product} small /><CostNote c={costs[k]} money={money} t={t} /></>}</span>
