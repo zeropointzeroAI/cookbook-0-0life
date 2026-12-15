@@ -178,8 +178,7 @@ export default function IngredientList({ lines, factor }) {
             const [main, sub] = enFirst(e.g, lang)
             return (
               <li key={`g${n}`} className="px-4 sm:px-5 pt-5 pb-2 bg-bg/60">
-                <span className="font-serif text-[19px] sm:text-[21px] leading-tight">{main}</span>
-                {sub && <span className="ml-2 text-[14px] text-muted">{sub}</span>}
+                <span className="font-serif text-[19px] sm:text-[21px] leading-tight">{main}{sub && ` | ${sub}`}</span>
               </li>
             )
           }
@@ -197,7 +196,7 @@ export default function IngredientList({ lines, factor }) {
               <span className="min-w-0 leading-snug">
                 <span className="block text-[16px] sm:text-[17px]">
                   <Name parts={segs[k][mainKey]} onPick={pickIng} />
-                  {subKey && <span className="text-[14px] sm:text-[15px] text-muted"> · <Name parts={segs[k][subKey]} onPick={pickIng} /></span>}
+                  {subKey && <> | <Name parts={segs[k][subKey]} onPick={pickIng} /></>}
                 </span>
                 {buys[k] && <span className="sm:hidden mt-2 flex items-center gap-2 no-print"><BuyButton url={buys[k].url} product={buys[k].product} small /><CostNote c={costs[k]} money={money} t={t} /></span>}
               </span>

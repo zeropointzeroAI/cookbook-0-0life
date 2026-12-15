@@ -85,7 +85,7 @@ export default function RecipeDetail() {
   }
   useEffect(() => { if (r?.servings) setServings(r.servings) }, [r?.servings])
 
-  useEffect(() => { if (item.data) document.title = `${pick(item.data.title)} · 0.0 Cook` }, [item.data, pick])
+  useEffect(() => { if (item.data) document.title = `${enFirst(item.data.title, lang).filter(Boolean).join(' | ')} · 0.0_Cook` }, [item.data, pick, lang])
 
   if (item.loading) return <main className="max-w-6xl mx-auto px-4 py-16 text-muted">{t('common.loading')}</main>
   if (!item.data) return <main className="max-w-6xl mx-auto px-4 py-16"><p className="card p-6">{t('recipe.notFound')}</p></main>
@@ -113,7 +113,7 @@ export default function RecipeDetail() {
           <Link to="/recipes" className="inline-block mt-8 text-muted text-lg no-print">{t('recipe.back')}</Link>
           {it.cover_url && <img src={imgUrl(it.cover_url)} alt="" className="mt-8 w-full aspect-[16/9] object-cover rounded-xl" />}
           <div className="mt-10"><CategoryLabel item={it} /></div>
-          <h1 className="font-serif text-[44px] sm:text-[72px] leading-[1.04] tracking-[-0.02em] mt-3">{pick(it.title)}</h1>
+          <h1 className="font-serif text-[44px] sm:text-[72px] leading-[1.04] tracking-[-0.02em] mt-3">{enFirst(it.title, lang).filter(Boolean).join(' | ')}</h1>
           {pick(it.summary) && <p className="mt-5 text-muted text-xl sm:text-[26px] leading-snug">{pick(it.summary)}</p>}
           <div className="mt-6"><Byline item={it} /></div>
           <div className="mt-8 py-5 border-y border-line flex flex-wrap items-center justify-between gap-4 no-print">
@@ -159,10 +159,7 @@ export default function RecipeDetail() {
               {steps.map((s, k) => (
                 <li key={k} className="grid grid-cols-[2.5rem_minmax(0,1fr)] gap-2">
                   <span className="font-serif text-[34px] leading-none text-primary">{k + 1}</span>
-                  <div>
-                    <p className="text-[19px] sm:text-[21px] leading-relaxed whitespace-pre-line">{s[0].replace(/​/g, '')}</p>
-                    {s[1] && <p className="mt-2 text-[16px] sm:text-[18px] leading-relaxed text-muted whitespace-pre-line">{s[1].replace(/​/g, '')}</p>}
-                  </div>
+                    <p className="text-[19px] sm:text-[21px] leading-relaxed whitespace-pre-line">{s.filter(Boolean).join(' | ').replace(/\u200b/g, '')}</p>
                 </li>
               ))}
             </ol>
