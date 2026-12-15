@@ -1,0 +1,381 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import { supabase } from '../lib/supabase.js'
+import { useAuth } from '../lib/auth.jsx'
+import { useI18n, LANGS } from '../lib/i18n.jsx'
+import { getItem, listCategories, uploadImage, imgUrl } from '../lib/api.js'
+import { parseLine } from '../lib/ingredients.js'
+import { ArrowUpIcon, ArrowDownIcon, TrashIcon, PlusIcon } from '../components/Icons.jsx'
+
+const L3 = () => ({ zh: '', en: '', ko: '' })
+const tri = (v) => ({ zh: v?.zh ?? '', en: v?.en ?? '', ko: v?.ko ?? '' })
+const key = () => crypto.randomUUID()
+const newIng = () => ({ k: key(), amount: '', unit: '', name: L3(), buyMode: 'auto', buyUrl: '' })
+const newStep = () => ({ k: key(), text: L3() })
+
+// 旧数据（字符串）和新数据（对象）都转成编辑用的行
+function toIngRow(raw) {
+  const p = parseLine(raw)
+  const buy = raw && typeof raw === 'object' ? raw.buy : undefined
+  return {
+    k: key(), amount: p.amount, unit: p.unit,
+    name: { zh: p.zh, en: p.en, ko: p.ko },
+    buyMode: buy === false ? 'none' : buy?.url ? 'custom' : 'auto',
+    buyUrl: buy?.url ?? '',
+  }
+}
+const toStepRow = (s) => ({ k: key(), text: typeof s === 'string' ? { zh: '', en: s, ko: '' } : tri(s?.text) })
+
+function move(list, i, d) {
+  const j = i + d
+  if (j < 0 || j >= list.length) return list
+  const next = [...list]; [next[i], next[j]] = [next[j], next[i]]; return next
+}
+
+function Field({ label, hint, children }) {
+  return (
+    <label className="grid gap-1.5">
+      <span className="text-sm font-medium">{label}</span>
+      {children}
+      {hint && <span className="text-[13px] text-muted">{hint}</span>}
+    </label>
+  )
+}
+
+export default function RecipeEditor() {
+  const { id } = useParams()
+  const editing = Boolean(id)
+  const nav = useNavigate()
+  const { session, isAdmin, ready } = useAuth()
+  const authLoading = !ready
+  const { t, lang: uiLang, pick } = useI18n()
+  const [lang, setLang] = useState(uiLang) // 正在填写的语言
+  const [loaded, setLoaded] = useState(!editing)
+  const [authorId, setAuthorId] = useState(null)
+  const [title, setTitle] = useState(L3())
+  const [summary, setSummary] = useState(L3())
+  const [cover, setCover] = useState('')
+  const [minutes, setMinutes] = useState('')
+  const [difficulty, setDifficulty] = useState('easy')
+  const [servings, setServings] = useState(2)
+  const [cuisine, setCuisine] = useState('')
+  const [cats, setCats] = useState([])
+  const [allCats, setAllCats] = useState([])
+  const [ings, setIngs] = useState([newIng(), newIng(), newIng()])
+  const [steps, setSteps] = useState([newStep(), newStep()])
+  const [status, setStatus] = useState('draft')
+  const [busy, setBusy] = useState('')
+  const [msg, setMsg] = useState(null) // { type: 'error'|'ok', text }
+  const [paste, setPaste] = useState(null)
+  const fileRef = useRef(null)
+
+  useEffect(() => { listCategories('recipe').then(setAllCats).catch(() => {}) }, [])
+  useEffect(() => { if (!authLoading && !session) nav('/login', { replace: true }) }, [authLoading, session, nav])
+
+  // 编辑：载入已有菜谱
+  useEffect(() => {
+    if (!editing) return
+    getItem(id).then((it) => {
+      if (!it) { setMsg({ type: 'error', text: t('recipe.notFound') }); return }
+      const r = it.recipe ?? {}
+      setAuthorId(it.author?.id ?? null)
+      setTitle(tri(it.title)); setSummary(tri(it.summary)); setCover(it.cover_url ?? '')
+      setMinutes(r.minutes ?? ''); setDifficulty(r.difficulty ?? 'easy'); setServings(r.servings ?? 2); setCuisine(r.cuisine ?? '')
+      setCats(it.categories.map((c) => c.id)); setStatus(it.status)
+      setIngs(Array.isArray(r.ingredients) && r.ingredients.length ? r.ingredients.map(toIngRow) : [newIng()])
+      setSteps(Array.isArray(r.steps) && r.steps.length ? r.steps.map(toStepRow) : [newStep()])
+      const filled = ['zh', 'en', 'ko'].find((l) => it.title?.[l])
+      if (!it.title?.[uiLang] && filled) setLang(filled)
+      setLoaded(true)
+    }).catch((e) => setMsg({ type: 'error', text: e.message }))
+  }, [editing, id]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const canEdit = !editing || isAdmin || (session && authorId === session.user.id)
+
+  // 每种语言填了多少（标题 + 食材名 + 步骤）
+  const progress = useMemo(() => Object.fromEntries(['zh', 'en', 'ko'].map((l) => {
+    const all = [title[l], ...ings.filter((x) => Object.values(x.name).some(Boolean)).map((x) => x.name[l]), ...steps.filter((s) => Object.values(s.text).some(Boolean)).map((s) => s.text[l])]
+    return [l, all.length ? Math.round((all.filter((v) => v.trim()).length / all.length) * 100) : 0]
+  })), [title, ings, steps])
+
+  const setIng = (k, patch) => setIngs((xs) => xs.map((x) => (x.k === k ? { ...x, ...patch } : x)))
+  const setStep = (k, text) => setSteps((xs) => xs.map((x) => (x.k === k ? { ...x, text: { ...x.text, [lang]: text } } : x)))
+
+  async function onCover(file) {
+    if (!file) return
+    setBusy('upload'); setMsg(null)
+    try { setCover(await uploadImage(file, session.user.id, 'recipes')) }
+    catch (e) { setMsg({ type: 'error', text: e.message }) }
+    setBusy('')
+  }
+
+  function addPasted() {
+    const rows = paste.split('\n').map((s) => s.trim()).filter(Boolean).map((line) => {
+      const r = toIngRow(line)
+      // 粘贴的内容放在当前语言里（解析器只认出中/英时保留它的结果）
+      if (!r.name.zh && !r.name.en) r.name[lang] = line
+      else if (lang === 'ko' && !r.name.ko) { r.name.ko = r.name.en || r.name.zh; if (!/[가-힣]/.test(r.name.ko)) r.name.ko = '' }
+      return r
+    })
+    setIngs((xs) => [...xs.filter((x) => x.amount || Object.values(x.name).some(Boolean)), ...rows])
+    setPaste(null)
+  }
+
+  // AI 翻译：只填空着的语言，不覆盖你手动写的
+  async function translate() {
+    const from = lang
+    const targets = ['zh', 'en', 'ko'].filter((l) => l !== from)
+    const texts = []
+    const slots = []
+    const want = (obj, where) => { if (obj[from]?.trim()) targets.forEach((to) => { if (!obj[to]?.trim()) { slots.push({ where, to }); texts.push({ to, text: obj[from] }) } }) }
+    want(title, ['title']); want(summary, ['summary'])
+    ings.forEach((x) => want(x.name, ['ing', x.k]))
+    steps.forEach((s) => want(s.text, ['step', s.k]))
+    if (!texts.length) { setMsg({ type: 'ok', text: t('editor.nothingToTranslate') }); return }
+    setBusy('ai'); setMsg(null)
+    try {
+      const { data, error } = await supabase.functions.invoke('translate', { body: { from, items: texts } })
+      if (error || !Array.isArray(data?.items)) throw error || new Error('bad response')
+      const out = data.items
+      slots.forEach(({ where, to }, i) => {
+        const v = String(out[i] ?? '').trim()
+        if (!v) return
+        if (where[0] === 'title') setTitle((o) => ({ ...o, [to]: o[to] || v }))
+        else if (where[0] === 'summary') setSummary((o) => ({ ...o, [to]: o[to] || v }))
+        else if (where[0] === 'ing') setIngs((xs) => xs.map((x) => (x.k === where[1] ? { ...x, name: { ...x.name, [to]: x.name[to] || v } } : x)))
+        else setSteps((xs) => xs.map((x) => (x.k === where[1] ? { ...x, text: { ...x.text, [to]: x.text[to] || v } } : x)))
+      })
+      setMsg({ type: 'ok', text: t('editor.translated') })
+    } catch {
+      setMsg({ type: 'error', text: t('editor.aiUnavailable') })
+    }
+    setBusy('')
+  }
+
+  async function save(nextStatus) {
+    setMsg(null)
+    const cleanIngs = ings.filter((x) => x.amount.trim() || Object.values(x.name).some((v) => v.trim()))
+    const cleanSteps = steps.filter((s) => Object.values(s.text).some((v) => v.trim()))
+    if (!Object.values(title).some((v) => v.trim())) { setMsg({ type: 'error', text: t('editor.needTitle') }); return }
+    if (nextStatus === 'published' && (!cleanIngs.length || !cleanSteps.length)) { setMsg({ type: 'error', text: t('editor.needContent') }); return }
+    setBusy('save')
+    try {
+      const filledLangs = ['zh', 'en', 'ko'].filter((l) => title[l].trim())
+      const row = {
+        type: 'recipe', title, summary, cover_url: cover || null, status: nextStatus,
+        source_lang: filledLangs.includes(lang) ? lang : filledLangs[0],
+      }
+      let itemId = id
+      if (editing) {
+        const { error } = await supabase.from('items').update(row).eq('id', id)
+        if (error) throw error
+      } else {
+        const { data, error } = await supabase.from('items').insert(row).select('id').single()
+        if (error) throw error
+        itemId = data.id
+      }
+      const details = {
+        item_id: itemId,
+        minutes: minutes === '' ? null : Number(minutes),
+        difficulty, servings: Number(servings) || 1, cuisine: cuisine.trim() || null,
+        ingredients: cleanIngs.map((x) => ({
+          amount: x.amount.trim(), unit: x.unit.trim(), name: tri(x.name),
+          ...(x.buyMode === 'none' ? { buy: false } : x.buyMode === 'custom' && x.buyUrl.trim() ? { buy: { url: x.buyUrl.trim() } } : {}),
+        })),
+        steps: cleanSteps.map((s) => ({ text: tri(s.text) })),
+      }
+      const { error: dErr } = await supabase.from('recipe_details').upsert(details)
+      if (dErr) throw dErr
+      await supabase.from('item_categories').delete().eq('item_id', itemId)
+      if (cats.length) {
+        const { error: cErr } = await supabase.from('item_categories').insert(cats.map((c) => ({ item_id: itemId, category_id: c })))
+        if (cErr) throw cErr
+      }
+      nav(`/recipes/${itemId}`)
+    } catch (e) {
+      setMsg({ type: 'error', text: e.message })
+      setBusy('')
+    }
+  }
+
+  async function remove() {
+    if (!window.confirm(t('editor.confirmDelete'))) return
+    setBusy('save')
+    const { error } = await supabase.from('items').delete().eq('id', id)
+    if (error) { setMsg({ type: 'error', text: error.message }); setBusy(''); return }
+    nav('/recipes')
+  }
+
+  if (authLoading || !session) return <main className="max-w-4xl mx-auto px-4 py-16 text-muted">{t('common.loading')}</main>
+  if (!loaded) return <main className="max-w-4xl mx-auto px-4 py-16 text-muted">{msg?.text ?? t('common.loading')}</main>
+  if (!canEdit) return <main className="max-w-4xl mx-auto px-4 py-16"><p className="card p-6">{t('editor.noPermission')}</p></main>
+
+  const langName = (l) => LANGS.find((x) => x.code === l)?.label ?? l
+  const ph = (zh, en, ko) => ({ zh, en, ko })[lang]
+
+  return (
+    <main className="max-w-4xl mx-auto px-4 sm:px-8 py-8 sm:py-12 pb-32">
+      <Link to={editing ? `/recipes/${id}` : '/recipes'} className="text-muted">← {t('editor.back')}</Link>
+      <h1 className="font-serif text-[40px] sm:text-[56px] leading-tight mt-4">{editing ? t('editor.editTitle') : t('home.add')}</h1>
+
+      {/* 语言切换：所有文字框都显示当前选的语言 */}
+      <div className="sticky top-[64px] z-20 -mx-4 sm:mx-0 mt-6 px-4 sm:px-4 py-3 bg-bg/95 backdrop-blur border-y sm:border sm:rounded-xl border-line flex flex-wrap items-center gap-2">
+        <span className="text-sm text-muted mr-1">{t('editor.writingIn')}</span>
+        {['zh', 'en', 'ko'].map((l) => (
+          <button key={l} type="button" onClick={() => setLang(l)}
+            className={`min-h-10 px-3.5 rounded-full border text-sm ${lang === l ? 'bg-ink text-white border-ink' : 'border-line bg-card'}`}>
+            {langName(l)} <span className={lang === l ? 'opacity-70' : 'text-muted'}>{progress[l]}%</span>
+          </button>
+        ))}
+        <button type="button" className="btn-outline min-h-10 text-sm ml-auto" disabled={!!busy} onClick={translate}>
+          {busy === 'ai' ? t('editor.translating') : t('editor.aiTranslate')}
+        </button>
+      </div>
+      <p className="mt-2 text-[13px] text-muted">{t('editor.langHint')}</p>
+
+      {/* 基本信息 */}
+      <section className="card p-5 sm:p-7 mt-6 grid gap-5">
+        <Field label={`${t('editor.title')} · ${langName(lang)}`}>
+          <input className="input text-lg" value={title[lang]} onChange={(e) => setTitle({ ...title, [lang]: e.target.value })}
+            placeholder={ph('例如：快手薄饼披萨', 'e.g. Quick Tortilla Pizza', '예: 간단 토르티야 피자')} />
+        </Field>
+        <Field label={`${t('editor.summary')} · ${langName(lang)}`}>
+          <textarea className="input min-h-20" value={summary[lang]} onChange={(e) => setSummary({ ...summary, [lang]: e.target.value })}
+            placeholder={ph('一两句话介绍这道菜', 'One or two lines about this dish', '요리를 한두 줄로 소개해 주세요')} />
+        </Field>
+
+        <div className="grid gap-1.5">
+          <span className="text-sm font-medium">{t('editor.cover')}</span>
+          <div className="flex items-center gap-4">
+            {cover
+              ? <img src={imgUrl(cover)} alt="" className="w-40 aspect-[4/3] object-cover rounded-lg border border-line" />
+              : <div className="w-40 aspect-[4/3] rounded-lg border border-dashed border-line grid place-items-center text-muted text-sm">16:9 / 4:3</div>}
+            <div className="flex flex-col gap-2">
+              <button type="button" className="btn-outline min-h-10 text-sm" disabled={!!busy} onClick={() => fileRef.current?.click()}>
+                {busy === 'upload' ? t('common.loading') : cover ? t('editor.changeImage') : t('editor.uploadImage')}
+              </button>
+              {cover && <button type="button" className="text-sm text-muted underline" onClick={() => setCover('')}>{t('editor.removeImage')}</button>}
+            </div>
+            <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => { onCover(e.target.files?.[0]); e.target.value = '' }} />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+          <Field label={t('editor.minutes')}><input className="input" type="number" min="0" inputMode="numeric" value={minutes} onChange={(e) => setMinutes(e.target.value)} /></Field>
+          <Field label={t('editor.servings')}><input className="input" type="number" min="1" inputMode="numeric" value={servings} onChange={(e) => setServings(e.target.value)} /></Field>
+          <Field label={t('editor.difficulty')}>
+            <select className="input" value={difficulty} onChange={(e) => setDifficulty(e.target.value)}>
+              {['easy', 'medium', 'hard'].map((d) => <option key={d} value={d}>{t(`difficulty.${d}`)}</option>)}
+            </select>
+          </Field>
+          <Field label={t('editor.cuisine')}><input className="input" value={cuisine} onChange={(e) => setCuisine(e.target.value)} placeholder="korean / italian" /></Field>
+        </div>
+
+        {allCats.length > 0 && (
+          <div className="grid gap-2">
+            <span className="text-sm font-medium">{t('editor.categories')}</span>
+            <div className="flex flex-wrap gap-2">
+              {allCats.map((c) => {
+                const on = cats.includes(c.id)
+                return (
+                  <button key={c.id} type="button" onClick={() => setCats(on ? cats.filter((x) => x !== c.id) : [...cats, c.id])}
+                    className={`min-h-9 px-3 rounded-full border text-sm ${on ? 'bg-primary text-white border-primary' : 'border-line bg-card'}`}>{pick(c.name)}</button>
+                )
+              })}
+            </div>
+          </div>
+        )}
+      </section>
+
+      {/* 食材 */}
+      <section className="mt-10">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 className="font-serif text-3xl">{t('recipe.ingredientList')}</h2>
+            <p className="text-[13px] text-muted mt-1">{t('editor.ingHint')}</p>
+          </div>
+          <button type="button" className="btn-outline min-h-10 text-sm" onClick={() => setPaste(paste === null ? '' : null)}>{t('editor.pasteMany')}</button>
+        </div>
+
+        {paste !== null && (
+          <div className="card p-4 mt-4 grid gap-3">
+            <textarea className="input min-h-32 font-mono text-sm" autoFocus value={paste} onChange={(e) => setPaste(e.target.value)}
+              placeholder={'10 pieces tortilla\n200 g pizza sauce\n1/2 tsp salt'} />
+            <div className="flex gap-2 justify-end">
+              <button type="button" className="btn-outline min-h-10 text-sm" onClick={() => setPaste(null)}>{t('editor.cancel')}</button>
+              <button type="button" className="btn-primary min-h-10 text-sm" disabled={!paste.trim()} onClick={addPasted}>{t('editor.addLines')}</button>
+            </div>
+          </div>
+        )}
+
+        <ul className="mt-4 grid gap-3">
+          {ings.map((x, i) => (
+            <li key={x.k} className="card p-3 sm:p-4">
+              <div className="grid grid-cols-[4.5rem_4.5rem_minmax(0,1fr)] sm:grid-cols-[5.5rem_6rem_minmax(0,1fr)_auto] gap-2 items-center">
+                <input className="input font-mono" value={x.amount} onChange={(e) => setIng(x.k, { amount: e.target.value })} placeholder={t('editor.amount')} aria-label={t('editor.amount')} />
+                <input className="input" value={x.unit} onChange={(e) => setIng(x.k, { unit: e.target.value })} placeholder={t('editor.unit')} aria-label={t('editor.unit')} list="units" />
+                <input className="input" value={x.name[lang]} onChange={(e) => setIng(x.k, { name: { ...x.name, [lang]: e.target.value } })}
+                  placeholder={`${t('editor.ingName')} · ${langName(lang)}`} aria-label={t('editor.ingName')} />
+                <div className="col-span-3 sm:col-span-1 flex items-center gap-1 justify-end">
+                  <select className="input !min-h-9 !py-1 text-[13px] !w-auto" value={x.buyMode} onChange={(e) => setIng(x.k, { buyMode: e.target.value })} aria-label={t('editor.buyBtn')}>
+                    <option value="auto">{t('editor.buyAuto')}</option>
+                    <option value="custom">{t('editor.buyCustom')}</option>
+                    <option value="none">{t('editor.buyNone')}</option>
+                  </select>
+                  <button type="button" className="w-9 h-9 grid place-items-center text-muted" aria-label="Up" onClick={() => setIngs(move(ings, i, -1))}><ArrowUpIcon width={16} /></button>
+                  <button type="button" className="w-9 h-9 grid place-items-center text-muted" aria-label="Down" onClick={() => setIngs(move(ings, i, 1))}><ArrowDownIcon width={16} /></button>
+                  <button type="button" className="w-9 h-9 grid place-items-center text-muted hover:text-primary" aria-label="Delete" onClick={() => setIngs(ings.filter((y) => y.k !== x.k))}><TrashIcon width={16} /></button>
+                </div>
+              </div>
+              {['zh', 'en', 'ko'].filter((l) => l !== lang && x.name[l]).length > 0 && (
+                <p className="mt-2 text-[13px] text-muted truncate">{['zh', 'en', 'ko'].filter((l) => l !== lang && x.name[l]).map((l) => x.name[l]).join(' · ')}</p>
+              )}
+              {x.buyMode === 'custom' && (
+                <input className="input mt-2 text-sm" type="url" value={x.buyUrl} onChange={(e) => setIng(x.k, { buyUrl: e.target.value })}
+                  placeholder="https://link.coupang.com/a/…" />
+              )}
+            </li>
+          ))}
+        </ul>
+        <datalist id="units">{['g', 'kg', 'ml', 'L', 'tsp', 'tbsp', 'cup', 'pieces', 'sheets', 'cloves', '个', '片', '勺', '개', '장', '큰술', '작은술'].map((u) => <option key={u} value={u} />)}</datalist>
+        <button type="button" className="btn-outline min-h-10 text-sm mt-3" onClick={() => setIngs([...ings, newIng()])}><PlusIcon width={16} /> {t('editor.addIng')}</button>
+      </section>
+
+      {/* 步骤 */}
+      <section className="mt-10">
+        <h2 className="font-serif text-3xl">{t('recipe.method')}</h2>
+        <ol className="mt-4 grid gap-3">
+          {steps.map((s, i) => (
+            <li key={s.k} className="card p-3 sm:p-4 grid grid-cols-[2rem_minmax(0,1fr)_auto] gap-2 items-start">
+              <span className="font-serif text-2xl text-primary leading-[2.5rem] text-center">{i + 1}</span>
+              <div>
+                <textarea className="input min-h-24" value={s.text[lang]} onChange={(e) => setStep(s.k, e.target.value)}
+                  placeholder={`${t('editor.stepPh')} · ${langName(lang)}`} />
+                {['zh', 'en', 'ko'].filter((l) => l !== lang && s.text[l]).length > 0 && (
+                  <p className="mt-1.5 text-[13px] text-muted line-clamp-2">{['zh', 'en', 'ko'].filter((l) => l !== lang && s.text[l]).map((l) => s.text[l]).join(' · ')}</p>
+                )}
+              </div>
+              <div className="flex flex-col">
+                <button type="button" className="w-9 h-9 grid place-items-center text-muted" aria-label="Up" onClick={() => setSteps(move(steps, i, -1))}><ArrowUpIcon width={16} /></button>
+                <button type="button" className="w-9 h-9 grid place-items-center text-muted" aria-label="Down" onClick={() => setSteps(move(steps, i, 1))}><ArrowDownIcon width={16} /></button>
+                <button type="button" className="w-9 h-9 grid place-items-center text-muted hover:text-primary" aria-label="Delete" onClick={() => setSteps(steps.filter((y) => y.k !== s.k))}><TrashIcon width={16} /></button>
+              </div>
+            </li>
+          ))}
+        </ol>
+        <button type="button" className="btn-outline min-h-10 text-sm mt-3" onClick={() => setSteps([...steps, newStep()])}><PlusIcon width={16} /> {t('editor.addStep')}</button>
+      </section>
+
+      {/* 底部操作栏 */}
+      <div className="fixed bottom-0 inset-x-0 z-30 bg-card/95 backdrop-blur border-t border-line px-4 py-3 pb-[max(12px,env(safe-area-inset-bottom))]">
+        <div className="max-w-4xl mx-auto flex flex-wrap items-center gap-2">
+          {msg && <p className={`text-sm w-full sm:w-auto sm:flex-1 ${msg.type === 'error' ? 'text-primary' : 'text-muted'}`} role="status">{msg.text}</p>}
+          {!msg && <p className="hidden sm:block flex-1 text-sm text-muted">{status === 'published' ? t('editor.isPublished') : t('editor.isDraft')}</p>}
+          {editing && <button type="button" className="min-h-10 px-3 text-sm text-muted underline" disabled={!!busy} onClick={remove}>{t('editor.delete')}</button>}
+          <button type="button" className="btn-outline min-h-11 ml-auto" disabled={!!busy} onClick={() => save('draft')}>{t('editor.saveDraft')}</button>
+          <button type="button" className="btn-primary min-h-11" disabled={!!busy} onClick={() => save('published')}>{busy === 'save' ? t('common.loading') : t('editor.publish')}</button>
+        </div>
+      </div>
+    </main>
+  )
+}
