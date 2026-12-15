@@ -9,7 +9,7 @@ import { Masonry } from '../components/Cards.jsx'
 export default function Mission() {
   const { t } = useI18n()
   const recipes = useAsync(() => listItems({ type: 'recipe', limit: 200 }), [])
-  useEffect(() => { document.title = `${t('mission.nav')} · Cook Book` }, [t])
+  useEffect(() => { document.title = `${t('mission.nav')} · 0.0 Cook` }, [t])
 
   const all = recipes.data ?? []
   const clean = all.filter((r) => r.categories.some((c) => c.slug === 'no-sugar'))
