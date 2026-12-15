@@ -75,7 +75,7 @@ export default function RecipeDetail() {
   const [servings, setServings] = useState(null)
   useEffect(() => { if (r?.servings) setServings(r.servings) }, [r?.servings])
 
-  useEffect(() => { if (item.data) document.title = `${pick(item.data.title)} · 0.0Cook` }, [item.data, pick])
+  useEffect(() => { if (item.data) document.title = `${pick(item.data.title)} · 0.0 Cook` }, [item.data, pick])
 
   if (item.loading) return <main className="max-w-6xl mx-auto px-4 py-16 text-muted">{t('common.loading')}</main>
   if (!item.data) return <main className="max-w-6xl mx-auto px-4 py-16"><p className="card p-6">{t('recipe.notFound')}</p></main>
