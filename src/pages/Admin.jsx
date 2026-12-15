@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import HeroEditor from '../components/HeroEditor.jsx'
 import RankingEditor from '../components/RankingEditor.jsx'
+import ProductImporter from '../components/ProductImporter.jsx'
+import ProductManager from '../components/ProductManager.jsx'
 import { useI18n } from '../lib/i18n.jsx'
 import { useAuth } from '../lib/auth.jsx'
 import { supabase } from '../lib/supabase.js'
@@ -13,6 +15,7 @@ export default function Admin() {
   const { ready, isAdmin, isSuper, user } = useAuth()
   const [members, setMembers] = useState(null)
   const [error, setError] = useState('')
+  const [productsKey, setProductsKey] = useState(0)
   const [email, setEmail] = useState('')
   const [busy, setBusy] = useState(false)
   const loc = useLocation()
@@ -47,6 +50,13 @@ export default function Admin() {
       <section id="hero" className="mt-10 scroll-mt-32">
         <h2 className="font-serif text-2xl">{t('admin.hero')}</h2>
         <HeroEditor />
+      </section>
+
+      <section id="products" className="mt-14 scroll-mt-32">
+        <h2 className="font-serif text-2xl">{t('admin.importProducts')}</h2>
+        <ProductImporter onDone={() => setProductsKey((k) => k + 1)} />
+        <h2 className="font-serif text-2xl mt-10">{t('admin.products')}</h2>
+        <ProductManager reloadKey={productsKey} />
       </section>
 
       <section id="rankings" className="mt-14 scroll-mt-32">
