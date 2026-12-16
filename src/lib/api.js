@@ -135,3 +135,28 @@ export async function getIngredientRankings(ids) {
   for (const list of map.values()) list.sort((a, b) => a.position - b.position)
   return map
 }
+
+// ---------- 排行榜分类树（ranking_nodes） ----------
+// 一个分类节点 + 它上面的路径 + 下一层
+export async function getRankNode(slug) {
+  const node = await run(supabase.from('ranking_nodes').select('*').eq('slug', slug).maybeSingle())
+  if (!node) return null
+  const path = []
+  for (let p = node.parent_id; p;) {
+    const n = await run(supabase.from('ranking_nodes').select('id, parent_id, slug, name, domain').eq('id', p).maybeSingle())
+    if (!n) break
+    path.unshift(n); p = n.parent_id
+  }
+  const children = await run(supabase.from('ranking_nodes').select('id, slug, name, icon, ingredient_id').eq('parent_id', node.id).order('position'))
+  return { node, path, children }
+}
+
+// 用到这些名字（英 / 中 / 韩）的已发布菜谱
+export async function getRecipesUsingNames(names) {
+  const list = names.filter((n) => n && n.length >= 2)
+  if (!list.length) return []
+  const rows = await run(supabase.rpc('recipes_using_names', { _names: list }))
+  const ids = rows.map((r) => (typeof r === 'string' ? r : r.recipes_using_names)).filter(Boolean)
+  if (!ids.length) return []
+  return (await run(supabase.from('items').select(CARD).in('id', ids).eq('status', 'published'))).map(normalize)
+}
