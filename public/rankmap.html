@@ -859,8 +859,11 @@ function layout() {
     grain: [-1, 0], protein: [0, 0], dairy: [1, 0],
     veg: [-.5, 1], fruit: [.5, 1],
   }
+  // 后台新加、还没设位置的大类：排在最下面一行
+  const extra = groups.filter((g) => !g.data.layout && !P[g.data.id])
   for (const g of groups) {
-    const [px, py] = g.data.layout ? [g.data.layout.x, g.data.layout.y] : (P[g.data.id] || [0, 0])
+    const ei = extra.indexOf(g)
+    const [px, py] = g.data.layout ? [g.data.layout.x, g.data.layout.y] : P[g.data.id] ? P[g.data.id] : [ei - (extra.length - 1) / 2, 2]
     g.home = { x: cx + px * d, y: cy + py * dy, z: 0 }
   }
 }
