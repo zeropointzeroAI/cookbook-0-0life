@@ -101,7 +101,7 @@ export default function RecipeDetail() {
   return (
     <main className="max-w-[1720px] mx-auto px-4 sm:px-8 lg:px-12 py-8 sm:py-14 recipe-page">
       <PrintSheet ref={sheetRef} item={it} recipe={r} lines={lines} steps={steps} factor={factor} servings={servings || r?.servings} />
-      <div className="grid lg:grid-cols-[minmax(0,1fr)_minmax(0,620px)] lg:grid-rows-[auto_1fr] gap-x-10 lg:gap-x-16 gap-y-10 lg:gap-y-0 items-start">
+      <div className="grid lg:grid-cols-[minmax(0,1fr)_minmax(0,440px)] xl:grid-cols-[minmax(0,1fr)_minmax(0,520px)] 2xl:grid-cols-[minmax(0,1fr)_minmax(0,620px)] lg:grid-rows-[auto_1fr] gap-x-10 lg:gap-x-12 2xl:gap-x-16 gap-y-10 lg:gap-y-0 items-start">
         {/* 左：图、标题、做法 */}
         <article className="min-w-0 lg:col-start-1 lg:row-start-1">
           <div className="flex flex-wrap gap-3 no-print">
@@ -113,7 +113,7 @@ export default function RecipeDetail() {
           <Link to="/recipes" className="inline-block mt-8 text-muted text-lg no-print">{t('recipe.back')}</Link>
           {it.cover_url && <img src={imgUrl(it.cover_url)} alt="" className="mt-8 w-full aspect-[16/9] object-cover rounded-xl" />}
           <div className="mt-10"><CategoryLabel item={it} /></div>
-          <h1 className="font-serif text-[44px] sm:text-[72px] leading-[1.04] tracking-[-0.02em] mt-3">{enFirst(it.title, lang).filter(Boolean).join(' | ')}</h1>
+          <h1 className="font-serif text-[44px] sm:text-[64px] 2xl:text-[72px] leading-[1.04] tracking-[-0.02em] mt-3">{enFirst(it.title, lang).filter(Boolean).join(' | ')}</h1>
           {pick(it.summary) && <p className="mt-5 text-muted text-xl sm:text-[26px] leading-snug">{pick(it.summary)}</p>}
           <div className="mt-6"><Byline item={it} /></div>
           <div className="mt-8 py-5 border-y border-line flex flex-wrap items-center justify-between gap-4 no-print">
