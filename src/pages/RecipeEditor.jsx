@@ -6,6 +6,7 @@ import { useI18n, LANGS } from '../lib/i18n.jsx'
 import { getItem, listCategories, uploadImage, imgUrl } from '../lib/api.js'
 import { parseLine } from '../lib/ingredients.js'
 import { parsePasted, importFromUrl, imageFile } from '../lib/recipeImport.js'
+import { parseVideo } from '../lib/video.js'
 import { ArrowUpIcon, ArrowDownIcon, TrashIcon, PlusIcon } from '../components/Icons.jsx'
 
 const L3 = () => ({ zh: '', en: '', ko: '' })
@@ -58,6 +59,10 @@ export default function RecipeEditor() {
   const [title, setTitle] = useState(L3())
   const [summary, setSummary] = useState(L3())
   const [cover, setCover] = useState('')
+  const [media, setMedia] = useState([]) // 封面之外的图片 / 视频：[{type, url}]
+  const [videoUrl, setVideoUrl] = useState('')
+  const mediaRef = useRef(null)
+  const hasMediaCol = useRef(false) // 数据库已加 media 字段时才保存它（没跑 0007 迁移也不会报错）
   const [minutes, setMinutes] = useState('')
   const [difficulty, setDifficulty] = useState('easy')
   const [servings, setServings] = useState(2)
@@ -127,7 +132,7 @@ export default function RecipeEditor() {
       if (!it) { setMsg({ type: 'error', text: t('recipe.notFound') }); return }
       const r = it.recipe ?? {}
       setAuthorId(it.author?.id ?? null)
-      setTitle(tri(it.title)); setSummary(tri(it.summary)); setCover(it.cover_url ?? '')
+      setTitle(tri(it.title)); setSummary(tri(it.summary)); setCover(it.cover_url ?? ''); setMedia(Array.isArray(r.media) ? r.media : []); hasMediaCol.current = 'media' in r
       setMinutes(r.minutes ?? ''); setDifficulty(r.difficulty ?? 'easy'); setServings(r.servings ?? 2); setCuisine(r.cuisine ?? '')
       setCats(it.categories.map((c) => c.id)); setStatus(it.status); setFeatured(!!it.featured)
       setIngs(Array.isArray(r.ingredients) && r.ingredients.length ? r.ingredients.map(toIngRow) : [newIng()])
@@ -148,6 +153,20 @@ export default function RecipeEditor() {
 
   const setIng = (k, patch) => setIngs((xs) => xs.map((x) => (x.k === k ? { ...x, ...patch } : x)))
   const setStep = (k, text) => setSteps((xs) => xs.map((x) => (x.k === k ? { ...x, text: { ...x.text, [lang]: text } } : x)))
+
+  async function onMediaFiles(files) {
+    if (!files?.length) return
+    setBusy('media'); setMsg(null)
+    try {
+      for (const f of files) { const url = await uploadImage(f, session.user.id, 'recipes'); setMedia((m) => [...m, { type: 'image', url }]) }
+    } catch (e) { setMsg({ type: 'error', text: e.message }) }
+    setBusy('')
+  }
+  function addVideo() {
+    const v = parseVideo(videoUrl)
+    if (!v) { setMsg({ type: 'error', text: t('media.badLink') }); return }
+    setMedia((m) => [...m, { type: 'video', url: v.url }]); setVideoUrl(''); setMsg(null)
+  }
 
   async function onCover(file) {
     if (!file) return
@@ -232,6 +251,7 @@ export default function RecipeEditor() {
           ...(x.buyMode === 'none' ? { buy: false } : x.buyMode === 'custom' && x.buyUrl.trim() ? { buy: { url: x.buyUrl.trim() } } : {}),
         })),
         steps: cleanSteps.map((s) => ({ text: tri(s.text) })),
+        ...(media.length || hasMediaCol.current ? { media } : {}),
       }
       const { error: dErr } = await supabase.from('recipe_details').upsert(details)
       if (dErr) throw dErr
@@ -338,6 +358,44 @@ export default function RecipeEditor() {
               {cover && <button type="button" className="text-sm text-muted underline" onClick={() => setCover('')}>{t('editor.removeImage')}</button>}
             </div>
             <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => { onCover(e.target.files?.[0]); e.target.value = '' }} />
+          </div>
+        </div>
+
+        <div className="grid gap-2">
+          <span className="text-sm font-medium">{t('media.title')}</span>
+          <span className="text-[13px] text-muted">{t('media.hint')}</span>
+          {media.length > 0 && (
+            <ul className="grid gap-2">
+              {media.map((m, k) => {
+                const v = m.type === 'video' ? parseVideo(m.url) : null
+                const thumb = m.type === 'image' ? imgUrl(m.url) : v?.thumb
+                return (
+                  <li key={`${m.url}-${k}`} className="flex items-center gap-3 rounded-lg border border-line bg-bg p-2">
+                    <div className="relative w-24 aspect-[16/9] rounded overflow-hidden bg-ink shrink-0 grid place-items-center text-white text-xs">
+                      {thumb ? <img src={thumb} alt="" className="w-full h-full object-cover" /> : '▶'}
+                    </div>
+                    <span className="flex-1 min-w-0 text-sm">
+                      <span className="block font-medium">{m.type === 'image' ? t('media.image') : `${t('media.video')} · ${v?.kind ?? ''}`}</span>
+                      <span className="block truncate text-muted text-[13px]">{m.url}</span>
+                    </span>
+                    <button type="button" className="p-2" aria-label="up" onClick={() => setMedia((x) => move(x, k, -1))}><ArrowUpIcon /></button>
+                    <button type="button" className="p-2" aria-label="down" onClick={() => setMedia((x) => move(x, k, 1))}><ArrowDownIcon /></button>
+                    <button type="button" className="p-2 text-primary" aria-label="delete" onClick={() => setMedia((x) => x.filter((_, j) => j !== k))}><TrashIcon /></button>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className="btn-outline min-h-11 text-sm" disabled={!!busy} onClick={() => mediaRef.current?.click()}>
+              {busy === 'media' ? t('common.loading') : t('media.addImages')}
+            </button>
+            <input ref={mediaRef} type="file" accept="image/*" multiple hidden onChange={(e) => { onMediaFiles([...(e.target.files || [])]); e.target.value = '' }} />
+            <div className="flex gap-2 flex-1 min-w-[260px]">
+              <input className="input" type="url" inputMode="url" value={videoUrl} placeholder={t('media.videoPh')}
+                onChange={(e) => setVideoUrl(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); if (videoUrl.trim()) addVideo() } }} />
+              <button type="button" className="btn-outline min-h-11 text-sm whitespace-nowrap" disabled={!videoUrl.trim()} onClick={addVideo}>{t('media.addVideo')}</button>
+            </div>
           </div>
         </div>
 

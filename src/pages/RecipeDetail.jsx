@@ -6,6 +6,7 @@ import { useAsync } from '../lib/useAsync.js'
 import { getItem, getLinkedProducts, getMyBookmark, setBookmark, getRatings, rate, imgUrl } from '../lib/api.js'
 import IngredientList, { enFirst } from '../components/IngredientList.jsx'
 import PrintSheet, { printSheet, saveSheetPdf } from '../components/PrintSheet.jsx'
+import MediaGallery, { mediaSlides } from '../components/MediaGallery.jsx'
 import { Byline, CategoryLabel, Meta, Price, Rating } from '../components/Cards.jsx'
 import { PrinterIcon, DownloadIcon, PencilIcon, BookmarkIcon, StarIcon, MinusIcon, PlusIcon } from '../components/Icons.jsx'
 
@@ -111,7 +112,7 @@ export default function RecipeDetail() {
             {r?.pdf_url && <a className="btn-outline" href={imgUrl(r.pdf_url)} target="_blank" rel="noreferrer"><DownloadIcon /> {t('recipe.original')}</a>}
           </div>
           <Link to="/recipes" className="inline-block mt-8 text-muted text-lg no-print">{t('recipe.back')}</Link>
-          {it.cover_url && <img src={imgUrl(it.cover_url)} alt="" className="mt-8 w-full aspect-[16/9] object-cover rounded-xl" />}
+          <MediaGallery slides={mediaSlides(it.cover_url, r?.media)} className="mt-8" />
           <div className="mt-10"><CategoryLabel item={it} /></div>
           <h1 className="font-serif text-[44px] sm:text-[64px] 2xl:text-[72px] leading-[1.04] tracking-[-0.02em] mt-3">{enFirst(it.title, lang).filter(Boolean).join(' | ')}</h1>
           {pick(it.summary) && <p className="mt-5 text-muted text-xl sm:text-[26px] leading-snug">{pick(it.summary)}</p>}
