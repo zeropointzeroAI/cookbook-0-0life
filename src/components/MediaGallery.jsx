@@ -38,7 +38,7 @@ function VideoSlide({ v, active }) {
       </button>
     )
   }
-  return <iframe src={`${v.embed}${v.kind === 'youtube' ? '&autoplay=1' : ''}`} title="video" className="absolute inset-0 w-full h-full bg-black" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen />
+  return <iframe src={`${v.embed}${v.kind === 'youtube' ? '&autoplay=1' : ''}`} title="video" className="absolute inset-0 w-full h-full bg-black" allow="autoplay; encrypted-media; picture-in-picture; fullscreen; web-share" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen />
 }
 
 export default function MediaGallery({ slides, className = '' }) {

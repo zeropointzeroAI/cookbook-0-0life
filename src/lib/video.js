@@ -6,7 +6,7 @@ export function parseVideo(raw) {
   if ((m = url.match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([\w-]{11})/))) {
     const id = m[1]
     const t = url.match(/[?&]t=(\d+)/)?.[1]
-    return { kind: 'youtube', url, embed: `https://www.youtube-nocookie.com/embed/${id}?rel=0&playsinline=1${t ? `&start=${t}` : ''}`, thumb: `https://i.ytimg.com/vi/${id}/hqdefault.jpg`, vertical: /shorts\//.test(url) }
+    return { kind: 'youtube', url, embed: `https://www.youtube.com/embed/${id}?rel=0&playsinline=1&origin=${encodeURIComponent(location.origin)}${t ? `&start=${t}` : ''}`, thumb: `https://i.ytimg.com/vi/${id}/hqdefault.jpg`, vertical: /shorts\//.test(url) }
   }
   if ((m = url.match(/bilibili\.com\/video\/(BV[\w]+)/i))) {
     const p = url.match(/[?&]p=(\d+)/)?.[1] || 1
