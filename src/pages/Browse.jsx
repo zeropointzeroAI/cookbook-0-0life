@@ -5,35 +5,26 @@ import { useAuth } from '../lib/auth.jsx'
 import { useAsync } from '../lib/useAsync.js'
 import { listItems, listCategories, updateItem, deleteItem } from '../lib/api.js'
 import { Masonry } from '../components/Cards.jsx'
-import { PencilIcon, PlusIcon, StarIcon, TrashIcon } from '../components/Icons.jsx'
+import { PlusIcon } from '../components/Icons.jsx'
 
-// 管理员在卡片上方的工具条：编辑 / 精选 / 发布·下架 / 删除（删除需再点一次确认）
-function AdminBar({ item, onChange }) {
+// 管理员在卡片下方的操作行：选择 / 隐藏·显示 / 推荐·取消推荐（编辑在菜谱详情页）
+function AdminRow({ item, selected, onSelect, onChange }) {
   const { t } = useI18n()
   const [busy, setBusy] = useState(false)
-  const [confirm, setConfirm] = useState(false)
-  const act = async (fn) => {
+  const act = async (patch) => {
     setBusy(true)
-    try { await fn(); onChange() } catch (e) { alert(e.message) } finally { setBusy(false); setConfirm(false) }
+    try { await updateItem(item.id, patch); onChange() } catch (e) { alert(e.message) } finally { setBusy(false) }
   }
-  const draft = item.status !== 'published'
-  const b = 'min-h-9 px-2.5 rounded-full text-[13px] inline-flex items-center gap-1 border transition-colors disabled:opacity-50'
+  const hidden = item.status !== 'published'
+  const b = 'min-h-9 sm:min-h-10 px-3 sm:px-4 rounded-lg border border-line bg-card text-[13px] sm:text-[15px] hover:bg-white disabled:opacity-50'
   return (
-    <div className="flex flex-wrap items-center gap-1.5 p-2 rounded-t-xl bg-ink/90 text-white" onClick={(e) => e.stopPropagation()}>
-      {draft && <span className="px-2 py-0.5 rounded-full bg-white/15 text-[12px]">{t('ra.draft')}</span>}
-      <Link to={`/${item.type === 'recipe' ? 'recipes' : 'products'}/${item.id}/edit`} className={`${b} border-white/30 hover:bg-white/10`}><PencilIcon width={14} height={14} />{t('ra.edit')}</Link>
-      <button disabled={busy} aria-pressed={item.featured} title={t('ra.featured')}
-        onClick={() => act(() => updateItem(item.id, { featured: !item.featured }))}
-        className={`${b} ${item.featured ? 'bg-primary border-primary' : 'border-white/30 hover:bg-white/10'}`}>
-        <StarIcon width={14} height={14} filled={item.featured} />{t('ra.featured')}
-      </button>
-      <button disabled={busy} onClick={() => act(() => updateItem(item.id, { status: draft ? 'published' : 'draft' }))}
-        className={`${b} border-white/30 hover:bg-white/10`}>{draft ? t('ra.publish') : t('ra.unpublish')}</button>
-      <button disabled={busy} onClick={() => confirm ? act(() => deleteItem(item.id)) : setConfirm(true)}
-        onBlur={() => setConfirm(false)}
-        className={`${b} ml-auto ${confirm ? 'bg-red-600 border-red-600' : 'border-white/30 hover:bg-white/10'}`}>
-        <TrashIcon width={14} height={14} />{confirm ? t('ra.confirmDelete') : t('ra.delete')}
-      </button>
+    <div className="mt-2 flex flex-wrap items-center gap-2">
+      <label className="inline-flex items-center gap-1.5 min-h-9 pr-1 text-[13px] sm:text-[15px] cursor-pointer">
+        <input type="checkbox" checked={selected} onChange={(e) => onSelect(e.target.checked)} className="w-4 h-4 accent-[#C84B1F]" />
+        {t('ra.select')}
+      </label>
+      <button disabled={busy} className={b} onClick={() => act({ status: hidden ? 'published' : 'draft' })}>{hidden ? t('ra.show') : t('ra.hide')}</button>
+      <button disabled={busy} className={b} onClick={() => act({ featured: !item.featured })}>{item.featured ? t('ra.unrecommend') : t('ra.recommend')}</button>
     </div>
   )
 }
@@ -46,6 +37,17 @@ export default function Browse({ type }) {
   const [params, setParams] = useSearchParams()
   const [manage, setManage] = useState(false)
   const [tick, setTick] = useState(0)
+  const [sel, setSel] = useState(() => new Set())
+  const [confirmDel, setConfirmDel] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const refresh = () => setTick((x) => x + 1)
+  const toggleSel = (id, on) => setSel((s0) => { const n = new Set(s0); on ? n.add(id) : n.delete(id); return n })
+  const delSelected = async () => {
+    if (!confirmDel) { setConfirmDel(true); return }
+    setDeleting(true)
+    try { for (const id of sel) await deleteItem(id); setSel(new Set()) } catch (e) { alert(e.message) } finally { setDeleting(false); setConfirmDel(false); refresh() }
+  }
+  const toggleManage = () => { setManage((m) => !m); setSel(new Set()); setConfirmDel(false) }
   const admin = isAdmin && manage
   const key = type === 'recipe' ? 'category' : 'list'
   const active = params.get(key) || ''
@@ -69,26 +71,34 @@ export default function Browse({ type }) {
     <main className="max-w-[1720px] mx-auto px-4 sm:px-8 lg:px-24 py-10 sm:py-16">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <h1 className="font-serif text-[44px] sm:text-[60px] leading-none tracking-[-0.01em]">{type === 'recipe' ? t('list.recipes') : t('list.products')}</h1>
-        {isAdmin && (
-          <div className="flex items-center gap-2">
-            {<Link to="/recipes/new" className="btn min-h-11 px-4 border border-line bg-card hover:bg-white"><PlusIcon />{t('ra.new')}</Link>}
-            <button onClick={() => setManage((m) => !m)} aria-pressed={manage}
-              className={`btn min-h-11 px-4 border ${manage ? 'bg-primary text-white border-primary' : 'border-line bg-card hover:bg-white'}`}>
-              <PencilIcon />{manage ? t('ra.done') : t('ra.manage')}
-            </button>
-          </div>
-        )}
       </div>
+      {isAdmin && (
+        <div className="mt-8 flex flex-wrap items-center gap-3 rounded-xl border border-primary/40 bg-primary/5 px-5 py-4">
+          <span className="text-[17px]">{t('ra.admin')}</span>
+          <button onClick={toggleManage}
+            className={`min-h-11 px-4 rounded-lg border text-[15px] ${manage ? 'bg-primary text-white border-primary' : 'border-primary/60 bg-card hover:bg-white'}`}>
+            {manage ? t('ra.done') : t('ra.manage')}
+          </button>
+          {manage && <>
+            <span className="text-muted text-[15px]">{t('ra.selected').replace('{n}', sel.size)}</span>
+            <button disabled={!sel.size || deleting} onClick={delSelected} onBlur={() => setConfirmDel(false)}
+              className={`min-h-11 px-4 rounded-lg text-white text-[15px] ${confirmDel ? 'bg-red-600' : 'bg-red-500'} disabled:opacity-50`}>
+              {confirmDel ? t('ra.confirmDelete').replace('{n}', sel.size) : t('ra.deleteSelected')}
+            </button>
+          </>}
+          <Link to="/recipes/new" className="ml-auto min-h-11 px-4 rounded-lg border border-line bg-card hover:bg-white text-[15px] inline-flex items-center gap-1"><PlusIcon />{t('ra.new')}</Link>
+        </div>
+      )}
       <div className="mt-8 flex gap-2 overflow-x-auto pb-2 -mx-1 px-1">
         {chip('', t('list.all'))}
-        {admin && drafts > 0 && chip('__draft', `${t('ra.draft')} (${drafts})`)}
+        {admin && drafts > 0 && chip('__draft', `${t('ra.hidden')} (${drafts})`)}
         {used.map((c) => chip(c.slug, pick(c.name)))}
       </div>
       <div className="mt-8">
         {items.loading && !items.data ? <p className="text-muted">{t('common.loading')}</p>
           : items.error ? <p className="text-primary">{t('common.error')}{items.error.message}</p>
           : shown.length ? <Masonry items={shown} cols={type === 'recipe' ? 'columns-2 lg:columns-3' : 'columns-2 lg:columns-3 xl:columns-4'}
-              top={admin ? (it) => <AdminBar item={it} onChange={() => setTick((x) => x + 1)} /> : null} />
+              below={admin ? (it) => <AdminRow item={it} selected={sel.has(it.id)} onSelect={(on) => toggleSel(it.id, on)} onChange={refresh} /> : null} />
           : <p className="text-muted">{t('list.empty')}</p>}
       </div>
     </main>
