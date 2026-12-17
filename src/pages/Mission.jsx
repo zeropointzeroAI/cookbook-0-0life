@@ -41,7 +41,9 @@ export default function Mission() {
       {/* 「0糖0添加」的标准 */}
       <section className="mt-12 card p-6 sm:p-8 max-w-4xl">
         <h2 className="font-serif text-[24px] sm:text-[28px] leading-tight">{t('mission.ruleTitle')}</h2>
-        <p className="mt-3 text-[17px] leading-relaxed text-muted">{t('mission.rule')}</p>
+        <div className="mt-3 grid gap-3 text-[17px] leading-relaxed text-muted">
+          {[1, 2, 3].map((n) => <p key={n}><b className="font-semibold text-ink">{t(`mission.r${n}k`)}</b>{t('mission.sep')}{t(`mission.r${n}`)}</p>)}
+        </div>
       </section>
 
       {/* 联系我们：上面一条灰线和上半部分分开；图片做背景，表单卡片浮在上面 */}
