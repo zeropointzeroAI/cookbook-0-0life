@@ -16,6 +16,10 @@ const FALLBACK = [{
   subtitle: { zh: '无论在书里还是网上看到的菜谱，都收在一个地方。', en: 'Whatever you find in books or online, let’s keep everything in one place.', ko: '책이나 온라인에서 찾은 레시피를 한곳에 모아두세요.' },
 }]
 
+const HERO_KEY = 'heroSlidesCache'
+const readHeroCache = () => { try { return JSON.parse(localStorage.getItem(HERO_KEY)) || null } catch { return null } }
+const writeHeroCache = (v) => { try { localStorage.setItem(HERO_KEY, JSON.stringify(v)) } catch { /* 无痕模式等写不进去，忽略 */ } }
+
 const wrap = 'max-w-[1720px] mx-auto px-4 sm:px-8 lg:px-24'
 
 export default function Home() {
@@ -31,11 +35,16 @@ export default function Home() {
   const topIds = new Set(top.map((r) => r.id))
   const allProducts = products.data ?? []
   const discover = [...allRecipes.filter((r) => !topIds.has(r.id)), ...allProducts]
-  const slides = hero.data?.length ? hero.data : FALLBACK
+  // 加载中：先用上次缓存的 KV；没有缓存就显示空白占位，不再先闪出兜底图片
+  const cached = readHeroCache()
+  if (hero.data?.length) writeHeroCache(hero.data)
+  const slides = hero.data?.length ? hero.data : hero.loading ? cached : FALLBACK
 
   return (
     <main className="pb-24">
-      <div className={`${wrap} pt-8 sm:pt-16`}><HeroCarousel slides={slides} /></div>
+      <div className={`${wrap} pt-8 sm:pt-16`}>
+        {slides?.length ? <HeroCarousel slides={slides} /> : <div aria-hidden="true" className="rounded-2xl min-h-[480px] sm:min-h-[640px] bg-line/60 animate-pulse" />}
+      </div>
 
       {top.length > 0 && (
         <section className={`${wrap} mt-20 sm:mt-28`}>
