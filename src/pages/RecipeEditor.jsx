@@ -5,6 +5,7 @@ import { useAuth } from '../lib/auth.jsx'
 import { useI18n, LANGS } from '../lib/i18n.jsx'
 import { getItem, listCategories, uploadImage, imgUrl } from '../lib/api.js'
 import { parseLine } from '../lib/ingredients.js'
+import { parsePasted, importFromUrl, imageFile } from '../lib/recipeImport.js'
 import { ArrowUpIcon, ArrowDownIcon, TrashIcon, PlusIcon } from '../components/Icons.jsx'
 
 const L3 = () => ({ zh: '', en: '', ko: '' })
@@ -71,6 +72,50 @@ export default function RecipeEditor() {
   const [msg, setMsg] = useState(null) // { type: 'error'|'ok', text }
   const [paste, setPaste] = useState(null)
   const fileRef = useRef(null)
+  const [imp, setImp] = useState({ open: !editing, text: '', url: '' })
+
+  // 一键导入：把整理好的数据填进表单（会替换当前内容）
+  function applyImport(d) {
+    if (Object.values(d.title).some(Boolean)) setTitle(d.title)
+    if (Object.values(d.summary).some(Boolean)) setSummary(d.summary)
+    if (d.minutes !== '' && d.minutes != null) setMinutes(d.minutes)
+    if (d.servings !== '' && d.servings != null) setServings(d.servings)
+    setDifficulty(d.difficulty || 'easy')
+    if (d.cuisine) setCuisine(d.cuisine)
+    if (d.cover) setCover(d.cover)
+    const slugs = [...d.categories, d.cuisine].filter(Boolean).map((x) => String(x).toLowerCase())
+    const ids = allCats.filter((c) => slugs.includes(c.slug)).map((c) => c.id)
+    if (ids.length) setCats(ids)
+    if (d.ingredients.length) setIngs(d.ingredients.map(toIngRow))
+    if (d.steps.length) setSteps(d.steps.map(toStepRow))
+    const first = ['zh', 'en', 'ko'].find((l) => d.title[l])
+    if (d.lang) setLang(d.lang); else if (first && !d.title[lang]) setLang(first)
+  }
+
+  function importText() {
+    setMsg(null)
+    try {
+      applyImport(parsePasted(imp.text))
+      setImp({ open: false, text: '', url: '' })
+      setMsg({ type: 'ok', text: t('imp.done') })
+    } catch { setMsg({ type: 'error', text: t('imp.badFormat') }) }
+  }
+
+  async function importUrl() {
+    setMsg(null); setBusy('import')
+    try {
+      const d = await importFromUrl(imp.url.trim())
+      applyImport(d)
+      const f = imageFile(d.image)
+      if (f) { try { setCover(await uploadImage(f, session.user.id, 'recipes')) } catch { /* 图片失败不影响其他内容 */ } }
+      setImp({ open: false, text: '', url: '' })
+      setMsg({ type: 'ok', text: t('imp.doneUrl').replace('{lang}', LANGS.find((x) => x.code === d.lang)?.label ?? d.lang) })
+    } catch (e) {
+      const m = e.message
+      setMsg({ type: 'error', text: m === 'not-deployed' ? t('imp.notDeployed') : m === 'no recipe data' ? t('imp.noData') : m === 'bad url' ? t('imp.badUrl') : `${t('imp.failed')} (${m})` })
+    }
+    setBusy('')
+  }
 
   useEffect(() => { listCategories('recipe').then(setAllCats).catch(() => {}) }, [])
   useEffect(() => { if (!authLoading && !session) nav('/login', { replace: true }) }, [authLoading, session, nav])
@@ -221,6 +266,38 @@ export default function RecipeEditor() {
     <main className="max-w-4xl mx-auto px-4 sm:px-8 py-8 sm:py-12 pb-32">
       <Link to={editing ? `/recipes/${id}` : '/recipes'} className="text-muted">← {t('editor.back')}</Link>
       <h1 className="font-serif text-[40px] sm:text-[56px] leading-tight mt-4">{editing ? t('editor.editTitle') : t('home.add')}</h1>
+
+      {/* 一键导入：粘贴 Claude 整理好的菜谱，或者粘贴菜谱网址 */}
+      <section className="card p-5 sm:p-7 mt-6">
+        <button type="button" className="w-full flex items-center justify-between text-left" onClick={() => setImp((v) => ({ ...v, open: !v.open }))} aria-expanded={imp.open}>
+          <span className="font-serif text-[24px] sm:text-[28px]">{t('imp.title')}</span>
+          <span className="text-muted text-sm">{imp.open ? '−' : '+'}</span>
+        </button>
+        {imp.open && (
+          <div className="mt-4 grid gap-6">
+            <div className="grid gap-2">
+              <span className="text-sm font-medium">{t('imp.urlLabel')}</span>
+              <div className="flex gap-2">
+                <input className="input" type="url" inputMode="url" placeholder="https://…" value={imp.url}
+                  onChange={(e) => setImp({ ...imp, url: e.target.value })} onKeyDown={(e) => { if (e.key === 'Enter' && imp.url.trim()) importUrl() }} />
+                <button type="button" className="btn-primary min-h-11 px-5 whitespace-nowrap" disabled={!imp.url.trim() || !!busy} onClick={importUrl}>
+                  {busy === 'import' ? t('imp.reading') : t('imp.read')}
+                </button>
+              </div>
+              <span className="text-[13px] text-muted">{t('imp.urlHint')}</span>
+            </div>
+            <div className="grid gap-2">
+              <span className="text-sm font-medium">{t('imp.pasteLabel')}</span>
+              <textarea className="input min-h-32 font-mono text-[13px]" value={imp.text} placeholder={t('imp.pastePh')}
+                onChange={(e) => setImp({ ...imp, text: e.target.value })} />
+              <div className="flex flex-wrap items-center gap-3">
+                <button type="button" className="btn-primary min-h-11 px-5" disabled={!imp.text.trim() || !!busy} onClick={importText}>{t('imp.fill')}</button>
+                <span className="text-[13px] text-muted">{t('imp.pasteHint')}</span>
+              </div>
+            </div>
+          </div>
+        )}
+      </section>
 
       {/* 语言切换：所有文字框都显示当前选的语言 */}
       <div className="sticky top-[64px] z-20 -mx-4 sm:mx-0 mt-6 px-4 sm:px-4 py-3 bg-bg/95 backdrop-blur border-y sm:border sm:rounded-xl border-line flex flex-wrap items-center gap-2">

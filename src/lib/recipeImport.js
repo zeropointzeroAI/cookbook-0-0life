@@ -1,0 +1,69 @@
+import { supabase } from './supabase.js'
+import { parseLine } from './ingredients.js'
+
+// 一键导入：两种来源都整理成同一个样子，再交给编辑页填表
+// { title:{zh,en,ko}, summary:{…}, minutes, difficulty, servings, cuisine, categories:[slug], cover,
+//   ingredients:[{group:{…}} | {amount, unit, name:{…}}], steps:[{text:{…}}] }
+
+const LANG3 = ['zh', 'en', 'ko']
+const tri = (v) => (typeof v === 'string' ? { zh: '', en: v, ko: '' } : Object.fromEntries(LANG3.map((l) => [l, String(v?.[l] ?? '')])))
+
+// —— 1. 粘贴：Claude 整理好的「导入格式」（JSON，允许外面包着 ```json ）——
+export function parsePasted(text) {
+  const s = String(text || '').trim().replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '').trim()
+  const start = s.indexOf('{'), end = s.lastIndexOf('}')
+  if (start < 0 || end < start) throw new Error('format')
+  let d
+  try { d = JSON.parse(s.slice(start, end + 1)) } catch { throw new Error('format') }
+  if (!d || typeof d !== 'object' || !d.title) throw new Error('format')
+  const ings = (Array.isArray(d.ingredients) ? d.ingredients : []).map((x) => {
+    if (x && typeof x === 'object' && x.group) return { group: tri(x.group) }
+    if (typeof x === 'string') return x
+    return { amount: String(x?.amount ?? ''), unit: String(x?.unit ?? ''), name: tri(x?.name) }
+  })
+  const steps = (Array.isArray(d.steps) ? d.steps : []).map((x) => ({ text: tri(x?.text ?? x) }))
+  return {
+    title: tri(d.title), summary: tri(d.summary),
+    minutes: d.minutes ?? '', difficulty: ['easy', 'medium', 'hard'].includes(d.difficulty) ? d.difficulty : 'easy',
+    servings: d.servings ?? '', cuisine: d.cuisine ?? '',
+    categories: Array.isArray(d.categories) ? d.categories : [],
+    cover: typeof d.cover === 'string' ? d.cover : '',
+    ingredients: ings, steps,
+  }
+}
+
+// —— 2. 网址：由 Supabase 的 recipe-import 小服务读网页里的标准菜谱数据 ——
+export async function importFromUrl(url) {
+  const { data, error } = await supabase.functions.invoke('recipe-import', { body: { url } })
+  if (error) {
+    let code = ''
+    try { code = (await error.context?.json())?.error ?? '' } catch { /* ignore */ }
+    if (/FunctionsFetchError|Failed to send|404/i.test(`${error.name} ${error.message}`) && !code) throw new Error('not-deployed')
+    throw new Error(code || error.message)
+  }
+  const lang = LANG3.includes(data.lang) ? data.lang : 'en'
+  const one = (v) => ({ zh: '', en: '', ko: '', [lang]: v || '' })
+  const ingredients = (data.ingredients || []).map((line) => {
+    const p = parseLine(line)
+    // 解析器把汉字放进 zh、其他放进 en；导入时整句名称放进网页本身的语言
+    const name = [p.en, p.zh].filter(Boolean).join(' ')
+    return { amount: p.amount, unit: p.unit, name: one(name || line) }
+  })
+  return {
+    lang, source: data.source,
+    title: one(data.title), summary: one(data.summary),
+    minutes: data.minutes ?? '', difficulty: 'easy', servings: data.servings ?? '', cuisine: data.cuisine ?? '',
+    categories: [], cover: '', image: data.image,
+    ingredients, steps: (data.steps || []).map((s) => ({ text: one(s) })),
+  }
+}
+
+// base64 图片 → File（再用 uploadImage 存进自己的图片库）
+export function imageFile(img) {
+  if (!img?.base64) return null
+  const bin = atob(img.base64)
+  const bytes = new Uint8Array(bin.length)
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i)
+  const ext = (img.type.split('/')[1] || 'jpg').replace('jpeg', 'jpg').replace(/\+.*/, '')
+  return new File([bytes], `import.${ext}`, { type: img.type })
+}
