@@ -8,15 +8,19 @@ export default function Mission() {
   useEffect(() => { document.title = `${t('mission.nav')} · 0.0_Life` }, [t])
 
   const pillars = [1, 2, 3]
+  const img = `${import.meta.env.BASE_URL}img/mission-kv.jpg`
+  const head = (
+    <>
+      <p className="eyebrow">{t('mission.eyebrow')}</p>
+      <h1 className="font-serif text-[44px] sm:text-[84px] leading-[1.02] tracking-[-0.02em] mt-4">{t('mission.title')}</h1>
+      <p className="mt-6 sm:mt-8 text-muted text-xl sm:text-[26px] leading-snug max-w-3xl">{t('mission.lead')}</p>
+    </>
+  )
 
   return (
     <main className="max-w-[1720px] mx-auto px-4 sm:px-8 lg:px-24 py-12 sm:py-20">
       {/* 使命 */}
-      <section className="max-w-5xl">
-        <p className="eyebrow">{t('mission.eyebrow')}</p>
-        <h1 className="font-serif text-[44px] sm:text-[84px] leading-[1.02] tracking-[-0.02em] mt-4">{t('mission.title')}</h1>
-        <p className="mt-6 sm:mt-8 text-muted text-xl sm:text-[26px] leading-snug max-w-3xl">{t('mission.lead')}</p>
-      </section>
+      <section className="max-w-5xl">{head}</section>
 
       {/* 三条原则：右上角只写数字 */}
       <section className="mt-14 sm:mt-20 grid sm:grid-cols-3 gap-x-8 gap-y-10 border-t border-line pt-6">
@@ -37,11 +41,15 @@ export default function Mission() {
         <p className="mt-3 text-[17px] leading-relaxed text-muted">{t('mission.rule')}</p>
       </section>
 
-      {/* 联系我们 */}
-      <section id="contact" className="mt-16 sm:mt-24 scroll-mt-32">
-        <h2 className="font-serif text-[32px] sm:text-[44px] leading-none">{t('contact.title')}</h2>
-        <p className="mt-4 mb-6 text-muted text-lg max-w-3xl">{t('contact.lead')}</p>
-        <ContactForm />
+      {/* 联系我们：上面一条灰线和上半部分分开；图片做背景，表单卡片浮在上面 */}
+      <hr className="mt-16 sm:mt-24 border-0 h-px bg-[#D9D3CA]" />
+      <section id="contact" className="mt-12 sm:mt-16 scroll-mt-32 relative rounded-2xl overflow-hidden bg-cover bg-[70%_center] px-4 py-10 sm:px-12 sm:py-16" style={{ backgroundImage: `url(${img})` }}>
+        <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-r from-[#FAF7F2]/90 via-[#FAF7F2]/60 to-[#FAF7F2]/10" />
+        <div className="relative">
+          <h2 className="font-serif text-[32px] sm:text-[44px] leading-none">{t('contact.title')}</h2>
+          <p className="mt-4 mb-6 text-muted text-lg max-w-2xl">{t('contact.lead')}</p>
+          <ContactForm />
+        </div>
       </section>
     </main>
   )
