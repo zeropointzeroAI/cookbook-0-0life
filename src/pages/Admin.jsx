@@ -3,6 +3,7 @@ import { useLocation } from 'react-router-dom'
 import HeroEditor from '../components/HeroEditor.jsx'
 import RankingEditor from '../components/RankingEditor.jsx'
 import CategoryEditor from '../components/CategoryEditor.jsx'
+import ContactInbox from '../components/ContactInbox.jsx'
 import ProductImporter from '../components/ProductImporter.jsx'
 import ProductManager from '../components/ProductManager.jsx'
 import { useI18n } from '../lib/i18n.jsx'
@@ -48,7 +49,12 @@ export default function Admin() {
     <main className="max-w-5xl mx-auto px-4 sm:px-8 py-10 sm:py-16">
       <h1 className="font-serif text-4xl sm:text-5xl">{t('admin.title')}</h1>
 
-      <section id="hero" className="mt-10 scroll-mt-32">
+      <section id="messages" className="mt-10 scroll-mt-32">
+        <h2 className="font-serif text-2xl">{t('admin.contact')}</h2>
+        <ContactInbox />
+      </section>
+
+      <section id="hero" className="mt-14 scroll-mt-32">
         <h2 className="font-serif text-2xl">{t('admin.hero')}</h2>
         <HeroEditor />
       </section>
