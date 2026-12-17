@@ -13,7 +13,10 @@ export default function Mission() {
     <>
       <p className="eyebrow">{t('mission.eyebrow')}</p>
       <h1 className="font-serif font-normal text-[51px] sm:text-[101px] leading-[calc(1.02em+3px)] tracking-[-0.02em] mt-4 whitespace-pre-line">{t('mission.title')}</h1>
-      <p className="mt-6 sm:mt-8 text-muted text-[18px] sm:text-[24px] leading-snug max-w-3xl">{t('mission.lead')}</p>
+      <p className="mt-6 sm:mt-8 text-ink/80 text-[18px] sm:text-[24px] leading-[1.75] max-w-3xl">
+        {/* 说明文字：浅橙色底，像荧光笔划过（换行时每行都有底色） */}
+        <span className="bg-[#FBE3D8] px-1.5 py-0.5 rounded-sm [box-decoration-break:clone] [-webkit-box-decoration-break:clone]">{t('mission.lead')}</span>
+      </p>
     </>
   )
 
