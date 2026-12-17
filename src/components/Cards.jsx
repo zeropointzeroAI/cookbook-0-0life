@@ -59,12 +59,18 @@ function useTilt() {
 }
 
 export function RecipeCard({ item }) {
-  const { pick } = useI18n()
+  const { pick, t } = useI18n()
   const tilt = useTilt()
   const cover = imgUrl(item.cover_url)
   return (
     <Link to={`/recipes/${item.id}`} {...tilt} className="group block card overflow-hidden transition-[transform,box-shadow] duration-200 hover:shadow-lg will-change-transform">
-      {cover && <img src={cover} alt="" loading="lazy" className="w-full aspect-[16/9] object-cover" />}
+      <div className="relative">
+        {cover && <img src={cover} alt="" loading="lazy" className="w-full aspect-[16/9] object-cover" />}
+        <div className={`${cover ? 'absolute top-3 left-3 sm:top-4 sm:left-4' : 'px-3 pt-3 sm:px-8 sm:pt-6'} flex gap-1.5`}>
+          {item.featured && <span className="px-2.5 py-0.5 rounded-full bg-primary text-white text-[12px] sm:text-[14px]">{t('ra.recommended')}</span>}
+          {item.status && item.status !== 'published' && <span className="px-2.5 py-0.5 rounded-full bg-ink text-white text-[12px] sm:text-[14px]">{t('ra.hidden')}</span>}
+        </div>
+      </div>
       <div className="p-3 sm:p-8 grid gap-1.5 sm:gap-3">
         <CategoryLabel item={item} />
         <h3 className="font-serif text-[18px] sm:text-[34px] leading-[1.15] tracking-[-0.01em]">{pick(item.title)}</h3>
@@ -115,13 +121,13 @@ export function ItemCard({ item }) {
 }
 
 // 瀑布流：CSS 多列布局，卡片高低不一自然错落
-export function Masonry({ items, cols = 'columns-2 lg:columns-3', top }) {
+export function Masonry({ items, cols = 'columns-2 lg:columns-3', below }) {
   return (
     <div className={`${cols} gap-3 sm:gap-6 [&>*]:mb-3 sm:[&>*]:mb-6 [&>*]:break-inside-avoid`}>
       {items.map((it) => (
-        <div key={it.id} className={top && it.status !== 'published' ? 'opacity-70' : ''}>
-          {top?.(it)}
-          <ItemCard item={it} />
+        <div key={it.id}>
+          <div className={it.status && it.status !== 'published' ? 'opacity-50' : ''}><ItemCard item={it} /></div>
+          {below?.(it)}
         </div>
       ))}
     </div>
