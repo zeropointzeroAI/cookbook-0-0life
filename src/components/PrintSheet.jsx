@@ -6,9 +6,8 @@ import { scaleLine } from '../lib/scale.js'
 import { enFirst } from './IngredientList.jsx'
 
 // 打印 / PDF 专用版面（照原版 PDF 的样式）：
-// 第 1 页：品牌、标题「English | 中文」、信息行、居中图片、Ingredients
-// 第 2 页：Method（每步英文在前、中文/韩文紧跟其后）
-// data-block 标记可以安全分页的块；data-page 标记必须另起一页的块
+// 品牌、标题「English | 中文」、信息行、居中图片、Ingredients，Method 紧跟其后（尽量一页放下）
+// data-block 标记可以安全分页的块
 const DIFF = { easy: 'Easy', medium: 'Medium', hard: 'Hard' }
 
 const PrintSheet = forwardRef(function PrintSheet({ item, recipe, lines, steps, factor, servings }, ref) {
@@ -52,7 +51,7 @@ const PrintSheet = forwardRef(function PrintSheet({ item, recipe, lines, steps, 
       </div>
 
       {steps.length > 0 && (
-        <section className="ps-steps" data-page>
+        <section className="ps-steps">
           <h2 data-block>Method</h2>
           <ol>
             {steps.map((s, k) => (
@@ -73,14 +72,13 @@ export default PrintSheet
 export const MM = 96 / 25.4
 const PAGE_H = 277 * MM
 
-// 让版面落在 pages 页以内：太长就把版面放宽、再整体缩小（最小 80%）。
+// 尽量一页放下：太长就把版面放宽、再整体缩小（最小 80%），还放不下就自然排到第 2 页。
 // 返回缩放比例 s；此时版面宽度是 190/s mm，缩小 s 倍后正好 190mm 宽。
 export function fitSheet(el) {
-  const parts = [el.querySelector('.ps-page1'), el.querySelector('[data-page]')].filter(Boolean)
   let s = 1
   for (let i = 0; i < 3; i++) {
     el.style.width = `${190 / s}mm`
-    const h = Math.max(...parts.map((p) => p.scrollHeight)) * s
+    const h = el.scrollHeight * s
     const max = PAGE_H * 0.97
     if (h <= max) break
     s = Math.max(0.8, s * (max / h))
