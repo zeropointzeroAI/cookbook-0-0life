@@ -12,7 +12,7 @@ export default function Mission() {
   const head = (
     <>
       <p className="eyebrow">{t('mission.eyebrow')}</p>
-      <h1 className="font-serif font-normal text-[46px] sm:text-[96px] leading-[1.02] tracking-[-0.02em] mt-4">{t('mission.title')}</h1>
+      <h1 className="font-serif font-normal text-[55px] sm:text-[115px] leading-[1.02] tracking-[-0.02em] mt-4">{t('mission.title')}</h1>
       <p className="mt-6 sm:mt-8 text-muted text-xl sm:text-[26px] leading-snug max-w-3xl">{t('mission.lead')}</p>
     </>
   )
