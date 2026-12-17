@@ -98,7 +98,7 @@ export default function Header() {
           <div className="absolute inset-0 bg-ink/30" onClick={() => setDrawer(false)} />
           <nav className="absolute left-0 top-0 bottom-0 w-[min(320px,85vw)] bg-bg p-6 flex flex-col gap-1 shadow-xl">
             <div className="flex items-center justify-between mb-6">
-              <span className="font-serif text-2xl">0.0_Life</span>
+              <span className="font-serif text-2xl">0.0_LiFE</span>
               <button className="min-h-11 min-w-11 grid place-items-center" aria-label="Close" onClick={() => setDrawer(false)}><CloseIcon /></button>
             </div>
             {links.map((l) => (
