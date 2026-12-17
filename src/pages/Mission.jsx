@@ -49,7 +49,7 @@ export default function Mission() {
 
       {/* 联系我们：上面一条灰线和上半部分分开；图片做背景，表单卡片浮在上面 */}
       <hr className="mt-16 sm:mt-24 border-0 h-px bg-[#D9D3CA]" />
-      <section id="contact" className="mt-12 sm:mt-16 scroll-mt-32 relative rounded-2xl overflow-hidden bg-cover bg-[70%_center] px-4 py-10 sm:px-12 sm:py-16" style={{ backgroundImage: `url(${img})` }}>
+      <section id="contact" className="mt-6 scroll-mt-32 relative rounded-2xl overflow-hidden bg-cover bg-[70%_center] px-4 py-10 sm:px-12 sm:py-16" style={{ backgroundImage: `url(${img})` }}>
         <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-r from-[#FAF7F2]/90 via-[#FAF7F2]/60 to-[#FAF7F2]/10" />
         <div className="relative">
           <h2 className="font-serif text-[32px] sm:text-[44px] leading-none">{t('contact.title')}</h2>
