@@ -99,7 +99,7 @@ export default function RecipeDetail() {
   const byRole = (role) => prodLinks.filter((l) => l.role === role)
 
   return (
-    <main className="max-w-[1720px] mx-auto px-4 sm:px-8 lg:px-12 py-8 sm:py-14 recipe-page">
+    <main className="max-w-[1720px] mx-auto px-4 sm:px-8 lg:px-12 xl:px-24 py-8 sm:py-14 recipe-page">
       <PrintSheet ref={sheetRef} item={it} recipe={r} lines={lines} steps={steps} factor={factor} servings={servings || r?.servings} />
       <div className="grid lg:grid-cols-[minmax(0,1fr)_minmax(0,440px)] xl:grid-cols-[minmax(0,1fr)_minmax(0,520px)] 2xl:grid-cols-[minmax(0,1fr)_minmax(0,620px)] lg:grid-rows-[auto_1fr] gap-x-10 lg:gap-x-12 2xl:gap-x-16 gap-y-10 lg:gap-y-0 items-start">
         {/* 左：图、标题、做法 */}

@@ -68,7 +68,7 @@ export default function Browse({ type }) {
   )
 
   return (
-    <main className="max-w-[1720px] mx-auto px-4 sm:px-8 lg:px-24 py-10 sm:py-16">
+    <main className="max-w-[1720px] mx-auto px-4 sm:px-8 lg:px-12 xl:px-24 py-10 sm:py-16">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <h1 className="font-serif text-[44px] sm:text-[60px] leading-none tracking-[-0.01em]">{type === 'recipe' ? t('list.recipes') : t('list.products')}</h1>
       </div>

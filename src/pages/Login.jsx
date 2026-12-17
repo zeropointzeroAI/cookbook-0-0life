@@ -44,7 +44,7 @@ export default function Login() {
   }
 
   return (
-    <main className="max-w-[1720px] mx-auto px-4 sm:px-8 lg:px-24 py-8 sm:py-16">
+    <main className="max-w-[1720px] mx-auto px-4 sm:px-8 lg:px-12 xl:px-24 py-8 sm:py-16">
       <div className="grid lg:grid-cols-2 gap-0 overflow-hidden rounded-2xl border border-line bg-card min-h-[640px]">
         {/* 左：菜谱照片拼贴（手机上隐藏） */}
         <div className="relative hidden lg:block bg-ink">

@@ -21,7 +21,7 @@ export default function Mission() {
   )
 
   return (
-    <main className="max-w-[1720px] mx-auto px-4 sm:px-8 lg:px-24 py-12 sm:py-20">
+    <main className="max-w-[1720px] mx-auto px-4 sm:px-8 lg:px-12 xl:px-24 py-12 sm:py-20">
       {/* 使命 */}
       <section className="max-w-5xl">{head}</section>
 

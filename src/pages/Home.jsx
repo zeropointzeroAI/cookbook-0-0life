@@ -20,7 +20,7 @@ const HERO_KEY = 'heroSlidesCache'
 const readHeroCache = () => { try { return JSON.parse(localStorage.getItem(HERO_KEY)) || null } catch { return null } }
 const writeHeroCache = (v) => { try { localStorage.setItem(HERO_KEY, JSON.stringify(v)) } catch { /* 无痕模式等写不进去，忽略 */ } }
 
-const wrap = 'max-w-[1720px] mx-auto px-4 sm:px-8 lg:px-24'
+const wrap = 'max-w-[1720px] mx-auto px-4 sm:px-8 lg:px-12 xl:px-24'
 
 export default function Home() {
   const { t, pick } = useI18n()

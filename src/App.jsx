@@ -22,7 +22,7 @@ function SetupBanner() {
   if (isConfigured) return null
   return (
     <div className="bg-ink text-white">
-      <div className="max-w-[1720px] mx-auto px-4 sm:px-8 lg:px-24 py-3 text-sm">
+      <div className="max-w-[1720px] mx-auto px-4 sm:px-8 lg:px-12 xl:px-24 py-3 text-sm">
         <strong className="font-semibold">{t('setup.title')}</strong> · {t('setup.body')}
       </div>
     </div>

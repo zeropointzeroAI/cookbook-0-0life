@@ -272,7 +272,7 @@ export default function Shelf() {
 
   const btn = 'min-h-11 px-4 rounded-md border border-ink/80 bg-card text-ink text-[15px] disabled:opacity-40'
   return (
-    <main className="max-w-[1720px] mx-auto px-4 sm:px-8 lg:px-24 py-8 sm:py-14">
+    <main className="max-w-[1720px] mx-auto px-4 sm:px-8 lg:px-12 xl:px-24 py-8 sm:py-14">
       <div className="flex flex-wrap items-end gap-4 justify-between">
         <div>
           <h1 className="font-serif text-[40px] sm:text-[56px] leading-none">{t('nav.shelf')}</h1>
