@@ -49,7 +49,7 @@ export default function HeroCarousel({ slides }) {
           <div className="absolute inset-0 bg-gradient-to-r from-black/75 via-black/45 to-black/10" />
           <div className="relative px-6 sm:px-24 py-16 max-w-[1040px] text-white">
             {pick(s.eyebrow) && <p className="text-[13px] sm:text-[15px] tracking-[0.3em] uppercase text-white/85">{pick(s.eyebrow)}</p>}
-            <h1 className="font-serif font-normal text-[51px] sm:text-[101px] leading-[1.02] tracking-[-0.02em] mt-5">{pick(s.title)}</h1>
+            <h1 className="font-serif font-normal text-[51px] sm:text-[101px] leading-[calc(1.02em+3px)] tracking-[-0.02em] mt-5">{pick(s.title)}</h1>
             {pick(s.subtitle) && <p className="mt-6 text-lg sm:text-[26px] leading-snug text-white/90 max-w-[820px]">{pick(s.subtitle)}</p>}
             {(s.primary_cta || s.secondary_cta) && (
               <div className="mt-8 flex flex-wrap gap-4">
