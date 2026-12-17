@@ -1,19 +1,12 @@
 import { useEffect } from 'react'
-import { Link } from 'react-router-dom'
 import { useI18n } from '../lib/i18n.jsx'
-import { useAsync } from '../lib/useAsync.js'
-import { listItems } from '../lib/api.js'
-import { Masonry } from '../components/Cards.jsx'
+import ContactForm from '../components/ContactForm.jsx'
 
-// Our Mission：最上面是使命，下面先放「无糖无添加」的菜谱，再放其他菜谱
+// Our Mission：使命、三条原则、「0糖0添加」的标准，最下面是「联系我们」
 export default function Mission() {
   const { t } = useI18n()
-  const recipes = useAsync(() => listItems({ type: 'recipe', limit: 200 }), [])
   useEffect(() => { document.title = `${t('mission.nav')} · 0.0_Life` }, [t])
 
-  const all = recipes.data ?? []
-  const clean = all.filter((r) => r.categories.some((c) => c.slug === 'no-sugar'))
-  const rest = all.filter((r) => !clean.includes(r))
   const pillars = [1, 2, 3]
 
   return (
@@ -44,28 +37,12 @@ export default function Mission() {
         <p className="mt-3 text-[17px] leading-relaxed text-muted">{t('mission.rule')}</p>
       </section>
 
-      {/* 无糖无添加推荐 */}
-      <section className="mt-16 sm:mt-24">
-        <div className="flex flex-wrap items-baseline justify-between gap-3 pb-4 border-b border-line">
-          <h2 className="font-serif text-[32px] sm:text-[44px] leading-none">{t('mission.clean')}</h2>
-          <span className="eyebrow">{t('mission.cleanNote')}</span>
-        </div>
-        <div className="mt-6">
-          {recipes.loading ? <p className="text-muted">{t('common.loading')}</p>
-            : clean.length ? <Masonry items={clean} />
-            : <p className="card p-6 text-muted">{t('mission.cleanEmpty')}</p>}
-        </div>
+      {/* 联系我们 */}
+      <section id="contact" className="mt-16 sm:mt-24 scroll-mt-32">
+        <h2 className="font-serif text-[32px] sm:text-[44px] leading-none">{t('contact.title')}</h2>
+        <p className="mt-4 mb-6 text-muted text-lg max-w-3xl">{t('contact.lead')}</p>
+        <ContactForm />
       </section>
-
-      {rest.length > 0 && (
-        <section className="mt-16 sm:mt-24">
-          <div className="pb-4 border-b border-line flex items-baseline justify-between gap-3">
-            <h2 className="font-serif text-[28px] sm:text-[36px] leading-none">{t('mission.more')}</h2>
-            <Link to="/recipes" className="text-muted">{t('mission.all')} →</Link>
-          </div>
-          <div className="mt-6"><Masonry items={rest} /></div>
-        </section>
-      )}
     </main>
   )
 }
