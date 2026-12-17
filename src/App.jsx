@@ -15,6 +15,7 @@ import ProductDetail from './pages/ProductDetail.jsx'
 import IngredientPage from './pages/IngredientPage.jsx'
 import Shelf from './pages/Shelf.jsx'
 import Rankings from './pages/Rankings.jsx'
+import RankDetail from './pages/RankDetail.jsx'
 
 function SetupBanner() {
   const { t } = useI18n()
@@ -63,6 +64,7 @@ function Shell() {
         <Route path="/ingredients/:id" element={<IngredientPage />} />
         <Route path="/shelf" element={<Shelf />} />
         <Route path="/rankings" element={<Rankings />} />
+        <Route path="/rankings/:slug" element={<RankDetail />} />
         <Route path="/mission" element={<Mission />} />
         <Route path="*" element={<Soon title="404" />} />
       </Routes>

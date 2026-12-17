@@ -1,0 +1,1396 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Rankings · 0.0_Cook</title>
+<style>
+  :root {
+    --bg: #FAF7F1; --card: #FFFDFA; --ink: #201914; --muted: #6C6158; --line: #E8E1D6; --primary: #CA4B20;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: var(--bg); color: var(--ink); font-family: Inter, system-ui, -apple-system, "Noto Sans SC", "Noto Sans KR", sans-serif; overflow: hidden; -webkit-tap-highlight-color: transparent; }
+  .serif { font-family: Fraunces, "Noto Serif SC", Georgia, serif; }
+
+  header { position: fixed; inset: 0 0 auto 0; z-index: 30; display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: flex-end; justify-content: space-between; padding: 18px clamp(16px, 4vw, 48px) 10px; pointer-events: none; }
+  header > * { pointer-events: auto; }
+  .eyebrow { font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--primary); }
+  h1 { font-size: clamp(28px, 4.4vw, 52px); font-weight: 500; line-height: 1.05; letter-spacing: -.02em; margin-top: 4px; }
+  .sub { color: var(--muted); font-size: 14px; margin-top: 6px; }
+  .crumb { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+  .crumb[hidden] { display: none; }
+  .crumb button { border: 1px solid var(--line); background: var(--card); font: inherit; font-size: 14px; font-weight: 600; height: 36px; padding: 0 14px; border-radius: 999px; cursor: pointer; color: var(--ink); }
+  .crumb button:hover { border-color: var(--ink); }
+  .crumb span { font-size: 15px; font-weight: 600; }
+  .domain .label b { font-size: 20px; }
+  .domain .label span { font-size: 13px; }
+  .domain.soon .bubble { border-style: dashed; }
+  .tabs { display: inline-flex; gap: 4px; margin-top: 10px; padding: 4px; background: var(--card); border: 1px solid var(--line); border-radius: 999px; }
+  .tabs button { border: 0; background: transparent; font: inherit; font-size: 14px; font-weight: 600; padding: 7px 14px; border-radius: 999px; cursor: pointer; color: var(--ink); white-space: nowrap; }
+  .tabs button i { font-style: normal; font-weight: 400; color: var(--muted); font-size: 12px; margin-left: 2px; }
+  .tabs button.on { background: var(--ink); color: #fff; }
+  .tabs button.on i { color: #CFC7BC; }
+  .tabs button:disabled { opacity: .45; cursor: default; }
+  @media (max-width: 520px) { .tabs button i { display: none; } }
+  .search { display: flex; align-items: center; gap: 8px; background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 0 14px; height: 44px; width: min(320px, 92vw); box-shadow: 0 6px 24px rgba(32,25,20,.06); }
+  .search input { border: 0; outline: 0; background: transparent; font: inherit; font-size: 15px; flex: 1; min-width: 0; color: var(--ink); }
+  .search:focus-within { border-color: var(--ink); }
+  .search svg { color: var(--muted); flex: none; }
+
+  /* 3D 舞台 */
+  #stage { position: fixed; inset: 0; perspective: 1100px; perspective-origin: 50% 45%; touch-action: manipulation; }
+  #world { position: absolute; inset: 0; transform-style: preserve-3d; will-change: transform; pointer-events: none; }
+
+  .node { position: absolute; left: 0; top: 0; transform-style: preserve-3d; will-change: transform, opacity; cursor: pointer; user-select: none; pointer-events: auto; }
+  .bubble { position: relative; display: grid; place-items: center; border-radius: 50%; background: var(--card); border: 1px solid var(--line);
+    box-shadow: 0 18px 40px -18px rgba(32,25,20,.35), inset 0 -8px 18px rgba(32,25,20,.04); transition: box-shadow .25s, border-color .25s; }
+  .bubble .emoji { line-height: 1; filter: saturate(1.05); }
+  .label { position: absolute; left: 50%; top: 100%; transform: translateX(-50%); margin-top: 8px; text-align: center; white-space: nowrap; pointer-events: none; }
+  .label b { display: block; font-weight: 600; font-size: 15px; }
+  .label span { display: block; font-size: 12px; color: var(--muted); }
+
+  .group .bubble { background: radial-gradient(circle at 32% 28%, #fff 0%, var(--card) 45%, #F3EDE3 100%); }
+  .group.active .bubble { border-color: var(--ink); box-shadow: 0 0 0 6px rgba(202,75,32,.12), 0 24px 50px -18px rgba(32,25,20,.45); }
+  .cluster { display: grid; grid-template-columns: repeat(2, auto); gap: 0 2px; place-items: center; line-height: 1; }
+  .cluster.n3 > :first-child { grid-column: span 2; justify-self: center; }
+  .group:hover .bubble { box-shadow: 0 26px 50px -18px rgba(32,25,20,.45); border-color: #CFC4B4; }
+  .group .level { position: absolute; top: -6px; right: -2px; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--muted); }
+
+  .child .bubble { background: #fff; }
+  .badge { position: absolute; top: -4px; right: -4px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 999px; background: var(--ink); color: #fff; font-size: 11px; font-weight: 600; display: grid; place-items: center; }
+  .child.has-sub.subopen .bubble { border-color: var(--ink); }
+  .child.sub .label b { font-size: 12px; }
+  .node { touch-action: none; }
+  .node.held .bubble { border-color: var(--ink); box-shadow: 0 0 0 6px rgba(32,25,20,.08), 0 34px 60px -20px rgba(32,25,20,.5); cursor: grabbing; }
+  .child:hover .bubble, .child.hit .bubble { border-color: var(--primary); box-shadow: 0 0 0 5px rgba(202,75,32,.14), 0 16px 30px -14px rgba(32,25,20,.4); }
+  .child .label b { font-size: 13px; }
+  .child .label span { font-size: 11px; }
+  .child.more .bubble { background: var(--ink); color: #fff; border-color: var(--ink); font-size: 13px; font-weight: 600; }
+
+  /* ===== 未点击：平面浅灰，没有渐变和阴影；点开/选中：白色浮起 ===== */
+  .bubble, .group .bubble, .child .bubble { background: #F3F2EF !important; box-shadow: none !important; border: 2px solid #C9C4BC !important; transition: border-color .15s; }
+  .child:hover .bubble, .group:hover .bubble { border-color: #A8A196 !important; }
+  /* 选中：橙色描边 */
+  .group.active .bubble { border: 6px solid #CA4B20 !important; }
+  .child.hit .bubble, .child.subopen .bubble { border: 3px solid #CA4B20 !important; }
+  .child.more .bubble { background: var(--ink) !important; border-color: var(--ink) !important; }
+  .pxs { display: none; }
+
+  /* 样式切换（只在 demo 里，用来比较） */
+
+  /* 蒲公英的「茎」 */
+  svg#stems { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; z-index: 0; }
+  svg#stems line { stroke: var(--line); stroke-width: 1.2; }
+
+  /* 底部信息卡 */
+  #card { position: fixed; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); z-index: 45; transform: translate(-50%, 140%); transition: transform .45s cubic-bezier(.2,1.2,.3,1);
+    width: min(440px, calc(100vw - 24px)); background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 16px 18px; box-shadow: 0 24px 60px -20px rgba(32,25,20,.35); }
+  #card.show { transform: translate(-50%, 0); }
+  /* 电脑端：卡片出现在右上角（搜索框下面），从右边滑入 */
+  @media (min-width: 700px) {
+    #card { left: auto; right: clamp(16px, 4vw, 48px); bottom: auto; top: 84px; width: 360px; transform: translateX(calc(100% + 60px)); }
+    #card.show { transform: translateX(0); }
+    /* 展开的那簇在右边时，卡片放到左上，避免挡住 */
+    #card.left { right: auto; left: clamp(16px, 4vw, 48px); top: 124px; transform: translateX(calc(-100% - 60px)); }
+    #card.left.show { transform: translateX(0); }
+  }
+  #card .top { display: flex; align-items: center; gap: 12px; }
+  #card .av { width: 54px; height: 54px; border-radius: 50%; display: grid; place-items: center; font-size: 30px; background: #fff; border: 1px solid var(--line); flex: none; }
+  #card h3 { font-size: 22px; font-weight: 500; line-height: 1.1; }
+  #card .grp { font-size: 13px; color: var(--muted); }
+  #card ol li.none { color: var(--muted); font-size: 13px; }
+  #card ol { list-style: none; margin-top: 12px; display: grid; gap: 6px; }
+  #card li { display: flex; gap: 10px; font-size: 14px; align-items: baseline; }
+  #card li i { font-style: normal; width: 14px; text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
+  #card li:first-child i { color: var(--primary); }
+  #card .row { display: flex; gap: 8px; margin-top: 14px; }
+  #card button { flex: 1; height: 42px; border-radius: 999px; border: 1px solid var(--line); background: #fff; font: inherit; font-size: 14px; cursor: pointer; color: var(--ink); }
+  #card button.primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+  #card .note { font-size: 11px; color: var(--muted); margin-top: 10px; }
+
+  .hint { position: fixed; left: 50%; bottom: calc(max(16px, env(safe-area-inset-bottom)) + 76px); transform: translateX(-50%); z-index: 20; font-size: 13px; color: var(--muted); background: rgba(250,247,241,.85); padding: 6px 12px; border-radius: 999px; white-space: nowrap; transition: opacity .3s; }
+
+  /* ===== 视图切换：泡泡 / 金字塔 / 清单 ===== */
+  header .search { margin-left: auto; }
+  @media (max-width: 759px) {
+    header > div { width: 100%; }
+    .crumb .search { width: min(256px, calc(100% - 90px)); height: 38px; margin-left: auto; box-shadow: 0 4px 16px rgba(32,25,20,.06); }
+    .crumb .search input { font-size: 14px; }
+  }
+  .viewsRow { position: fixed; left: 50%; bottom: calc(max(16px, env(safe-area-inset-bottom)) + 20px); transform: translateX(-50%); z-index: 40; display: flex; justify-content: center; pointer-events: auto; }
+  .viewsRow:has(.views[hidden]) { display: none; }
+  .views { display: inline-flex; gap: 2px; padding: 4px; box-shadow: 0 10px 30px -8px rgba(32,25,20,.35) !important; background: var(--card); border: 1px solid var(--line); border-radius: 999px; box-shadow: 0 6px 20px rgba(32,25,20,.06); }
+  .views button { border: 0; background: transparent; width: 40px; height: 32px; display: grid; place-items: center; border-radius: 999px; cursor: pointer; color: var(--muted); }
+  .views button:hover { color: var(--ink); }
+  .views button.on { background: var(--ink); color: #fff; }
+  .views[hidden] { display: none; }
+  body.alt #stage, body.alt .hint { display: none !important; }
+  body.isopen .hint { opacity: 0 !important; }
+  @media (max-height: 759px) { .hint { display: none; } }
+  #alt { position: fixed; left: 0; right: 0; bottom: 0; overflow-y: auto; display: none; padding: 8px clamp(12px, 3vw, 40px) 96px; z-index: 10; }
+  body.alt #alt { display: block; }
+  .ico { border: 0; background: transparent; padding: 0; cursor: pointer; line-height: 0; border-radius: 8px; transition: transform .15s; }
+  .ico:hover { transform: translateY(-2px) scale(1.12); }
+  .ico.hit { outline: 2px solid var(--primary); outline-offset: 2px; }
+  /* 清单卡片 */
+  .listv { max-width: 1180px; margin: 0 auto; }
+  .listv h2 { text-align: center; font-size: clamp(28px, 5vw, 48px); font-weight: 500; letter-spacing: .02em; margin: 6px 0 2px; }
+  .listv .sub { text-align: center; color: var(--muted); font-style: italic; margin-bottom: 18px; font-size: 14px; }
+  .lgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); border-top: 1px solid var(--line); }
+  .lcard { padding: 16px 16px 18px; border-bottom: 1px solid var(--line); border-right: 1px solid var(--line); display: flex; flex-direction: column; gap: 10px; }
+  .lcard h3 { font-size: 13px; letter-spacing: .08em; text-transform: uppercase; font-weight: 700; }
+  .lcard h3 span { font-weight: 600; letter-spacing: 0; text-transform: none; }
+  .lcard ul { list-style: none; font-size: 13px; line-height: 1.75; }
+  .lcard li { cursor: pointer; }
+  .lcard li::before { content: '•'; margin-right: 6px; color: var(--muted); }
+  .lcard ul.l3 { padding-left: 16px; }
+  .lcard li.grp:hover { color: inherit; }
+  .lcard ul.l3 li:hover { color: var(--primary); }
+  .lcard li.hit:not(.grp), .lcard ul.l3 li.hit { color: var(--primary); font-weight: 600; background: #FBE3D8; border-radius: 6px; margin-left: -6px; padding-left: 6px; }
+  .lcard li.grp.hit { color: inherit; background: none; }
+  .lcard li.grp.hit::first-line { color: var(--primary); }
+  .lcard li .sx { cursor: pointer; }
+  .lcard li .sx:hover, .lcard li .sx.hit { color: var(--primary); }
+  .lcard li:hover, .lcard li.hit { color: var(--primary); }
+  .lcard li small { display: block; padding-left: 14px; color: var(--muted); font-size: 12px; line-height: 1.5; }
+  .collage { margin-top: auto; background: #F1EDE6; border-radius: 12px; padding: 12px; display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1 class="serif" id="pageTitle">Rankings | 排行榜</h1>
+    <nav class="crumb" id="crumb" hidden><button id="back" aria-label="返回">← 返回</button></nav>
+  </div>
+  <div class="viewsRow"><span class="views" id="views" hidden><button data-v="bubbles" class="on" aria-label="泡泡视图" title="泡泡 Bubbles"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="9" r="5"/><circle cx="17" cy="7" r="3"/><circle cx="15.5" cy="17" r="4"/></svg></button><button data-v="list" aria-label="清单视图" title="清单 List"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1" fill="currentColor"/><circle cx="4.5" cy="12" r="1" fill="currentColor"/><circle cx="4.5" cy="18" r="1" fill="currentColor"/></svg></button></span></div>
+  <label class="search"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></svg><input id="q" type="search" placeholder="搜索，如 绿豆 / cheese / 砧板" autocomplete="off"></label>
+</header>
+
+<div id="stage"><svg id="stems"></svg><div id="world"></div></div>
+<div id="alt"></div>
+
+
+<div class="hint" id="hint">点击圆圈展开 · 按住圆圈可以拖动 · 拖动空白处转动视角</div>
+
+<div id="card" role="dialog" aria-live="polite">
+  <div class="top"><div class="av" id="cAv"></div><div><h3 class="serif" id="cName"></h3><p class="grp" id="cGrp"></p></div></div>
+  <ol id="cList"></ol>
+  <div class="row"><button id="cClose">关闭</button><button class="primary" id="cGo">查看详情 →</button></div>
+  <p class="note"></p>
+</div>
+
+<script type="module">
+// 像素食材图标：每个是 12×12 的格子，'.' 是透明，字母对应调色板里的颜色。
+// 同一类形状（豆子、鱼、奶酪…）共用一个底图，只换颜色。
+const T = {
+  bowl: { g: [
+    '....wwww....',
+    '..wwdwwwdw..',
+    '.wwwwwdwwww.',
+    '.wdwwwwwwdw.',
+    'bbbbbbbbbbbb',
+    '.bBbbbbbbbb.',
+    '.bbbbbbbbbb.',
+    '..bbbbbbbb..',
+    '...bbbbbb...',
+    '....bbbb....'], p: { w: '#EEE8DA', d: '#CBC1AC', b: '#3E6E8E', B: '#7FA7C2' } },
+  bread: { g: [
+    '..cccccccc..',
+    '.cyyyyyyyyc.',
+    'cyyyyyyyyyyc',
+    'cyyyyyyyyyyc',
+    '.cyyyyyyyyc.',
+    '.cyyyyyyyyc.',
+    '.cyyyyyyyyc.',
+    '.cyyyyyyyyc.',
+    '.cyyyyyyyyc.',
+    '.cccccccccc.'], p: { c: '#B5712F', y: '#F2D9A6' } },
+  corn: { g: [
+    '.....yy.....',
+    '....yYyY....',
+    '....YyYy....',
+    '....yYyY....',
+    '....YyYy....',
+    '...gyYyYg...',
+    '..ggYyYygg..',
+    '..gg.yy.gg..',
+    '...g....g...'], p: { y: '#F6CD3B', Y: '#E0A92A', g: '#6FA449' } },
+  noodles: { g: [
+    '..y.yy.y.y..',
+    '.yywyywyywy.',
+    'yywyywyywyyy',
+    'bbbbbbbbbbbb',
+    '.bbbbbbbbbb.',
+    '.bBbbbbbbbb.',
+    '..bbbbbbbb..',
+    '...bbbbbb...'], p: { y: '#EFC56A', w: '#D9A441', b: '#C2462E', B: '#E07A5F' } },
+  tuber: { g: [
+    '............',
+    '...pppp.....',
+    '..pppppppp..',
+    '.ppPpppppppp',
+    'pppppppPpppp',
+    'ppppPppppppp',
+    '.pppppppppp.',
+    '...pppppp...'], p: { p: '#B4506A', P: '#7E3048' } },
+  ricecake: { g: [
+    '.wwwwww.....',
+    '.wWwwww.....',
+    '.wwwwww.....',
+    '....wwwwww..',
+    '....wWwwww..',
+    '....wwwwww..',
+    '.wwwwww.....',
+    '.wWwwww.....',
+    '.wwwwww.....'], p: { w: '#E9E1CF', W: '#C9BCA0' } },
+  seeds: { g: [
+    '............',
+    '..s...s..s..',
+    '.....s......',
+    '.s..s...s...',
+    '...s..s...s.',
+    '.s....s.s...',
+    '...s.s....s.',
+    '..s....s....',
+    '....s..s..s.'], p: { s: '#C9A66B' } },
+  stalk: { g: [
+    '.....yy.....',
+    '....yyyy....',
+    '...yy..yy...',
+    '....yyyy....',
+    '...yy..yy...',
+    '....yyyy....',
+    '...yy..yy...',
+    '.....gg.....',
+    '.....gg.....',
+    '.....gg.....'], p: { y: '#E3B54A', g: '#8DA34E' } },
+  leafy: { g: [
+    '....gggg....',
+    '..gggggggg..',
+    '.ggglggggggg',
+    '.gggglgggggg',
+    '..ggggglggg.',
+    '...gggglgg..',
+    '....wwlww...',
+    '....wwwww...',
+    '.....www....',
+    '.....ww.....'], p: { g: '#7DBA4C', l: '#C9E39A', w: '#F2F4E4' } },
+  broccoli: { g: [
+    '..gg..gg....',
+    '.gGgggggGg..',
+    'ggggGggggGg.',
+    'gGggggGgggg.',
+    '.gggGggggg..',
+    '...slls.....',
+    '....ls......',
+    '....ls......',
+    '...llll.....'], p: { g: '#3F8A3A', G: '#2C6A2A', s: '#9BC46B', l: '#B8D88C' } },
+  carrot: { g: [
+    '.........g.g',
+    '........ggg.',
+    '.......oog..',
+    '......oooo..',
+    '.....oOoo...',
+    '....oooo....',
+    '...oOoo.....',
+    '..ooo.......',
+    '.oo.........',
+    '.o..........'], p: { o: '#EE8A2B', O: '#C66A1A', g: '#5FA040' } },
+  bulb: { g: [
+    '.....s......',
+    '.....s......',
+    '....ooo.....',
+    '...ooooo....',
+    '..ooOoooo...',
+    '..oooOooo...',
+    '..ooooOoo...',
+    '...ooooo....',
+    '....ooo.....',
+    '....r.r.....'], p: { s: '#8C6A3D', o: '#D49752', O: '#A9692E', r: '#8C6A3D' } },
+  round: { g: [
+    '.....l......',
+    '....gl......',
+    '...rrrrr....',
+    '..rrrrrrr...',
+    '.rrWrrrrrr..',
+    '.rrWrrrrrr..',
+    '.rrrrrrrrr..',
+    '.rrrrrrrrr..',
+    '..rrrrrrr...',
+    '...rrrrr....'], p: { r: '#D9432F', W: '#F59A87', g: '#5FA040', l: '#7A5230' } },
+  mushroom: { g: [
+    '...cccccc...',
+    '..ccWccccc..',
+    '.cccccccWcc.',
+    '.cccccccccc.',
+    '....ssss....',
+    '....ssss....',
+    '....ssss....',
+    '....ssss....'], p: { c: '#9A5B34', W: '#C98B5C', s: '#F1E6D2' } },
+  pepper: { g: [
+    '.....g......',
+    '....gg......',
+    '..pppppp....',
+    '.pppppppp...',
+    '.pPpppppp...',
+    '.pPpppppp...',
+    '.pppppppp...',
+    '.pppppppp...',
+    '..pp..pp....'], p: { p: '#E1452F', P: '#F59A87', g: '#4E8B35' } },
+  cucumber: { g: [
+    '.........cc.',
+    '........cCcc',
+    '.......cCcc.',
+    '......cCcc..',
+    '.....cCcc...',
+    '....cCcc....',
+    '...cCcc.....',
+    '..cccc......',
+    '.cc.........'], p: { c: '#3C7A3A', C: '#7DB35A' } },
+  pear: { g: [
+    '.....l......',
+    '.....lg.....',
+    '....yyy.....',
+    '....yyy.....',
+    '...yyyyy....',
+    '..yyyyyyy...',
+    '..yWyyyyy...',
+    '..yyyyyyy...',
+    '...yyyyy....'], p: { y: '#D6C35A', W: '#F1E6A0', l: '#7A5230', g: '#5FA040' } },
+  banana: { g: [
+    '..........b.',
+    '.........yy.',
+    '........yyy.',
+    '.......yyy..',
+    '......yyyy..',
+    '.yyyyyyyy...',
+    'yyyyyyyy....',
+    '.yyyyyy.....'], p: { y: '#F2CC3A', b: '#6B4A2A' } },
+  berry: { g: [
+    '...gggggg...',
+    '....gggg....',
+    '..rrrrrrrr..',
+    '..rdrrrdrr..',
+    '..rrrrrrrr..',
+    '...rdrrrr...',
+    '...rrrdrr...',
+    '....rrrr....',
+    '.....rr.....'], p: { r: '#E0393E', d: '#F7D44C', g: '#4E9A3A' } },
+  avocado: { g: [
+    '....GGGG....',
+    '...GllllG...',
+    '..GllllllG..',
+    '..GllssllG..',
+    '..GlssssllG.',
+    '..GllssllG..',
+    '...GllllG...',
+    '....GGGG....'], p: { G: '#3B5E2B', l: '#C9DB7A', s: '#8A5A34' } },
+  steak: { g: [
+    '...rrrrr....',
+    '..rrrrrrrw..',
+    '.rrrwrrrrrw.',
+    '.rrrrrrrrrw.',
+    '.rrrrrwrrrw.',
+    '..rrrrrrrw..',
+    '...wwwwww...'], p: { r: '#B5323A', w: '#F2DCCB' } },
+  drumstick: { g: [
+    '...bbbb.....',
+    '..bbbbbb....',
+    '.bbbbbbbb...',
+    '.bbBbbbbb...',
+    '..bbbbbbb...',
+    '...bbbbbw...',
+    '.......ww...',
+    '.......www..',
+    '........ww..'], p: { b: '#C9803E', B: '#E7A865', w: '#F6EEDF' } },
+  egg: { g: [
+    '....wwww....',
+    '...wwwwww...',
+    '..wwWwwwww..',
+    '..wwwwwwww..',
+    '..wwwwwwww..',
+    '..wwwwwwww..',
+    '...wwwwww...',
+    '....wwww....'], p: { w: '#EBD3AE', W: '#FFF4E2' } },
+  fish: { g: [
+    '..ffff......',
+    '.fffffff..t.',
+    'ffeffffff.tt',
+    'fffffffffttt',
+    '.fffffff..tt',
+    '..ffff....t.'], p: { f: '#6F93B0', e: '#1E2A33', t: '#4F7390' } },
+  shrimp: { g: [
+    '....ooo.....',
+    '...o..oo....',
+    '.......oo...',
+    '....ooooo...',
+    '...ooooo....',
+    '..ooooo.....',
+    '..ooo.......',
+    '..oo........'], p: { o: '#EE7A4E' } },
+  tofu: { g: [
+    '...wwwwwww..',
+    '..wwwwwwwSS.',
+    '.wwwwwwwSSS.',
+    '.WWWWWWWSSS.',
+    '.WWWWWWWSS..',
+    '.WWWWWWWS...'], p: { w: '#F1EBDC', W: '#E0D6C0', S: '#BFB194' } },
+  beans: { g: [
+    '...bb.......',
+    '..bbbb.bb...',
+    '..bbWb.bbbb.',
+    '...bb..bbWb.',
+    '.......bbb..',
+    '...bbb......',
+    '..bbbbb.....',
+    '..bbWbb.....',
+    '...bbb......'], p: { b: '#8E2F2F', W: '#C25B5B' } },
+  pod: { g: [
+    '...........g',
+    '.........gg.',
+    '......gggg..',
+    '...gpgpgpg..',
+    '..gpgpgpgg..',
+    '.ggggggg....',
+    '.gg.........'], p: { g: '#5E9C3C', p: '#9BD16B' } },
+  sprout: { g: [
+    '...yy..yy...',
+    '...y....y...',
+    '....w..w....',
+    '....w..w....',
+    '....w..w....',
+    '...w...w....',
+    '...w....w...'], p: { y: '#F2D04B', w: '#CDBF96' } },
+  carton: { g: [
+    '.....bb.....',
+    '....bbbb....',
+    '...wwwwww...',
+    '..wwwwwwwS..',
+    '..wwwwwwwS..',
+    '..bbbbbbbS..',
+    '..bWWWWWbS..',
+    '..bWWWWWbS..',
+    '..bbbbbbbS..',
+    '..wwwwwwwS..'], p: { w: '#ECEAE2', S: '#C9C5B8', b: '#4F86C6', W: '#FFFFFF' } },
+  cheese: { g: [
+    '.......yy...',
+    '.....yyyy...',
+    '...yyyyyy...',
+    '.yyyyyyyyy..',
+    '.yYyyyYyyy..',
+    '.yyyyyyyYy..',
+    '.yyYyyyyyy..'], p: { y: '#F6CF49', Y: '#D9A62B' } },
+  cup: { g: [
+    '..wwwwwww...',
+    '..ppppppp...',
+    '..wwwwwww...',
+    '...wwwww....',
+    '...wpppw....',
+    '...wwwww....',
+    '....www.....'], p: { w: '#E7E1D6', p: '#E58FA0' } },
+  butter: { g: [
+    '...yyyyyyy..',
+    '..yyyyyyyY..',
+    '.yyyyyyyYY..',
+    '.YYYYYYYYY..',
+    '.YYYYYYYY...'], p: { y: '#F8E08A', Y: '#E6C65A' } },
+  bottle: { g: [
+    '.....c......',
+    '.....c......',
+    '....ggg.....',
+    '....ggg.....',
+    '...ggggg....',
+    '...gGggg....',
+    '...ggggg....',
+    '...ggggg....',
+    '...ggggg....',
+    '....ggg.....'], p: { c: '#6B4A2A', g: '#A3A83A', G: '#D6D86E' } },
+  jar: { g: [
+    '...rrrrr....',
+    '..bbbbbbb...',
+    '..bbbbbbb...',
+    '..bWWWWbb...',
+    '..bWWWWbb...',
+    '..bbbbbbb...',
+    '...bbbbb....'], p: { r: '#C2462E', b: '#B9783A', W: '#F3E1C0' } },
+  nut: { g: [
+    '.....bb.....',
+    '....bbbb....',
+    '...bbbbbb...',
+    '...bBbbbb...',
+    '...bbbBbb...',
+    '...bbbbbb...',
+    '....bbbb....',
+    '.....bb.....'], p: { b: '#B57A47', B: '#8A5530' } },
+  knife: { g: [
+    '..........hh',
+    '.........hh.',
+    '........hh..',
+    '.......bb...',
+    '......bbb...',
+    '.....bbB....',
+    '....bbB.....',
+    '...bbB......',
+    '..bbB.......',
+    '.bb.........'], p: { b: '#B9C0C7', B: '#8A939C', h: '#4A3426' } },
+  board: { g: [
+    '.....hh.....',
+    '....h..h....',
+    '..wwwwwwww..',
+    '.wwwwwwwwww.',
+    '.wWwwwwwwww.',
+    '.wwwwwwwWww.',
+    '.wwwwwwwwww.',
+    '.wwwWwwwwww.',
+    '..wwwwwwww..'], p: { w: '#C99A62', W: '#A9783F', h: '#6B4A2A' } },
+  pan: { g: [
+    '..kkkkkk....',
+    '.kKKKKKKk...',
+    '.kKKKKKKkhhh',
+    '.kKKKKKKk...',
+    '..kkkkkk....'], p: { k: '#2E2E33', K: '#55565E', h: '#6B4A2A' } },
+  pot: { g: [
+    '....hhhh....',
+    '..kkkkkkkk..',
+    'hkkkkkkkkkkh',
+    '.kkkkkkkkkk.',
+    '.kKkkkkkkkk.',
+    '.kkkkkkkkkk.',
+    '..kkkkkkkk..'], p: { k: '#A9AFB6', K: '#E3E6EA', h: '#5B5F66' } },
+  cooker: { g: [
+    '...gggggg...',
+    '..gwwwwwwg..',
+    '.wwwwwwwwww.',
+    '.wwwwwwwwww.',
+    '.wwwbbbbwww.',
+    '.wwwwwwwwww.',
+    '..wwwwwwww..',
+    '..g......g..'], p: { w: '#ECE8E0', g: '#8C8577', b: '#4F86C6' } },
+  fryer: { g: [
+    '..kkkkkkkk..',
+    '..kkkkkkkk..',
+    '..kwwwwwwk..',
+    '..kwRwwwwk..',
+    '..kkkkkkkk..',
+    '..khhhhhhk..',
+    '..kkkkkkkk..'], p: { k: '#3A3A40', w: '#6E7380', R: '#E2584A', h: '#1F1F24' } },
+  blender: { g: [
+    '....kkkk....',
+    '...wwwwww...',
+    '...wbbbbw...',
+    '...wbbbbw...',
+    '....wbbw....',
+    '....wbbw....',
+    '...kkkkkk...',
+    '...kkRkkk...'], p: { k: '#3A3A40', w: '#D6E4EE', b: '#9FC6E0', R: '#E2584A' } },
+  box: { g: [
+    '.bbbbbbbbbb.',
+    '.cccccccccc.',
+    '.cwwwwwwwwc.',
+    '.cwwwwwwwwc.',
+    '.cwwwwwwwwc.',
+    '.cccccccccc.'], p: { b: '#4F86C6', c: '#B8CFE0', w: '#E9F1F7' } },
+  sponge: { g: [
+    '..yyyyyyyy..',
+    '.yyyyyyyyyy.',
+    '.yyYyyyYyyy.',
+    '.yyyyYyyyyy.',
+    '.gggggggggg.',
+    '.gggggggggg.'], p: { y: '#F2CF4A', Y: '#D9AE2A', g: '#4E9A3A' } },
+  lipstick: { g: [
+    '.....rr.....',
+    '....rrrr....',
+    '....rRrr....',
+    '...gggggg...',
+    '...gGgggg...',
+    '...kkkkkk...',
+    '...kKkkkk...',
+    '...kkkkkk...',
+    '...kkkkkk...'], p: { r: '#C8324A', R: '#E8728A', g: '#D9B45A', G: '#F2DA94', k: '#2E2A2E', K: '#5A545A' } },
+  walnut: { g: [
+    '...bbbbbb...',
+    '..bBbbbbBb..',
+    '.bbbBbbBbbb.',
+    '.bBbbbbbbBb.',
+    '.bbbBbbBbbb.',
+    '..bBbbbbBb..',
+    '...bbbbbb...'], p: { b: '#B8874E', B: '#7E5730' } },
+}
+
+// 食材 → 底图 + 颜色
+const S = {
+  // 谷物
+  rice: ['bowl'], whiteRice: ['bowl'], brownRice: ['bowl', { w: '#C9A57A', d: '#A9845A' }],
+  glutinous: ['bowl', { w: '#F1EDE4', d: '#CFC7B6', b: '#B8564A', B: '#D98A7E' }], mixedRice: ['bowl', { w: '#B98E6B', d: '#6E4B3A' }],
+  oats: ['bowl', { w: '#E6D3A6', d: '#C7AE7B', b: '#6F8F5A', B: '#9DB98A' }], bread: ['bread'], pasta: ['noodles'], corn: ['corn'],
+  sweetPotato: ['tuber'], ricecake: ['ricecake'], buckwheat: ['noodles', { y: '#9C7B5A', w: '#7A5D40', b: '#2F4A5C', B: '#5C7A8C' }], quinoa: ['seeds'], grain: ['stalk'],
+  // 蔬菜
+  cabbage: ['leafy'], spinach: ['leafy', { g: '#2E7A3A', l: '#5FAE5A', w: '#3F8F45' }], broccoli: ['broccoli'], carrot: ['carrot'],
+  onion: ['bulb'], garlic: ['bulb', { o: '#F2ECDF', O: '#CFC4AE' }], tomato: ['round', { l: '#4E8B35' }], mushroom: ['mushroom'],
+  pepper: ['pepper'], cucumber: ['cucumber'], potato: ['tuber', { p: '#C8A06A', P: '#8F6A3E' }],
+  lettuce: ['leafy', { g: '#9BCF5E', l: '#DDF0B0' }], zucchini: ['cucumber', { c: '#2F5E2C', C: '#5E8F45' }],
+  greenPepper: ['pepper', { p: '#3F8F3A', P: '#8BC66A', g: '#2E6A2A' }], asparagus: ['stalk', { y: '#6FA046', g: '#4E7F33' }],
+  greenOnion: ['stalk', { y: '#7DBA4C', g: '#F2F4E4' }], chili: ['carrot', { o: '#D9302A', O: '#A51F1A', g: '#4E8B35' }],
+  beet: ['round', { r: '#8E2346', W: '#C2507A', g: '#5FA040', l: '#5FA040' }], redRadish: ['round', { r: '#E0425A', W: '#F4A0AE', g: '#5FA040', l: '#5FA040' }],
+  pumpkin: ['round', { r: '#E8892A', W: '#F6C07A', g: '#6B8A3A', l: '#7A5230' }], yellowPepper: ['pepper', { p: '#F2C23A', P: '#F8E08A' }],
+  ginger: ['tuber', { p: '#D9B77A', P: '#A88450' }], radish: ['carrot', { o: '#F1EEE4', O: '#CFC9B8', g: '#5FA040' }],
+  cauliflower: ['broccoli', { g: '#F1EBD8', G: '#D6CBAF' }], eggplant: ['cucumber', { c: '#5A2E6E', C: '#8E5AA6' }],
+  purpleCabbage: ['leafy', { g: '#6B3A7A', l: '#B08AC0', w: '#E6DDEA' }], shiitake: ['mushroom', { c: '#5A3A26', W: '#7E5640', s: '#EFE4CF' }],
+  woodEar: ['mushroom', { c: '#2B2422', W: '#4A403C', s: '#2B2422' }], kelp: ['leafy', { g: '#3D4A2A', l: '#5E6E3E', w: '#3D4A2A' }],
+  laver: ['leafy', { g: '#1F2A22', l: '#3A4A3A', w: '#1F2A22' }],
+  cherry: ['round', { r: '#B5172E', W: '#E26A7A', g: '#4E8B35', l: '#4E8B35' }], raspberry: ['berry', { r: '#D23A5E' }],
+  watermelon: ['round', { r: '#3F8F3A', W: '#E8505B', g: '#2E6A2A', l: '#2E6A2A' }], redGrape: ['round', { r: '#A3324A', W: '#D7708A', g: '#5FA040' }],
+  mandarin: ['round', { r: '#F59A2A', W: '#FBC77A', l: '#4E8B35' }], lemon: ['round', { r: '#F2D23A', W: '#FAE98A', l: '#4E8B35' }],
+  mango: ['pear', { y: '#F2A23A', W: '#FAD08A' }], pineapple: ['pear', { y: '#E8B83A', W: '#F6DA7A', l: '#4E8B35', g: '#4E8B35' }],
+  papaya: ['pear', { y: '#F08A3A', W: '#F8BC8A' }], peach: ['round', { r: '#F4A38A', W: '#FBD3C2', l: '#4E8B35' }],
+  goldMelon: ['round', { r: '#F0C43A', W: '#F8E08A', g: '#6B8A3A' }], cantaloupe: ['round', { r: '#D9B26A', W: '#F2D49A', g: '#6B8A3A' }],
+  greenGrape: ['round', { r: '#9CC24A', W: '#CFE69A', g: '#5FA040' }], shineMuscat: ['round', { r: '#B8D45A', W: '#E2F0A8', g: '#5FA040' }],
+  kiwi: ['round', { r: '#7A5C3A', W: '#8FBF4A', l: '#7A5C3A', g: '#7A5C3A' }], lime: ['round', { r: '#5FA040', W: '#A6D27A', l: '#4E8B35' }],
+  blackGrape: ['round', { r: '#2E2440', W: '#5E5078', g: '#5FA040' }], plum: ['round', { r: '#6B2A5A', W: '#A0608E', l: '#4E8B35' }],
+  raisin: ['seeds', { s: '#4A2E3A' }],
+  salt: ['jar', { r: '#9AA3AC', b: '#E9ECEF', W: '#FFFFFF' }], soySauce: ['bottle', { c: '#C2462E', g: '#3A2418', G: '#6A4A38' }],
+  vinegar: ['bottle', { c: '#6B4A2A', g: '#8A5A3A', G: '#C4946A' }], cookingWine: ['bottle', { c: '#C2462E', g: '#C9A86A', G: '#EAD5A0' }],
+  sweetener: ['jar', { r: '#6FA046', b: '#EDE8DC', W: '#FFFFFF' }], blackPepper: ['seeds', { s: '#2E2A28' }],
+  chiliFlakes: ['seeds', { s: '#C8321F' }], cumin: ['seeds', { s: '#8A6A3A' }], paprika: ['seeds', { s: '#D9542A' }],
+  turmeric: ['seeds', { s: '#E8A81E' }], cinnamon: ['stalk', { y: '#8A4E2A', g: '#8A4E2A' }], curry: ['seeds', { s: '#C99A2E' }],
+  basil: ['leafy', { g: '#3F8F3A', l: '#7DBA4C', w: '#3F8F3A' }], cilantro: ['leafy', { g: '#5FAE4A', l: '#A6D27A', w: '#9BC46B' }],
+  parsley: ['leafy', { g: '#2E7A3A', l: '#6BB25A', w: '#6BB25A' }], rosemary: ['stalk', { y: '#5E8A5A', g: '#7A5230' }],
+  oregano: ['leafy', { g: '#6E8F4A', l: '#A8C27A', w: '#6E8F4A' }], whitePear: ['pear', { y: '#EDE6C8', W: '#FBF7E8' }],
+  lychee: ['round', { r: '#D9566A', W: '#F6F0E6', l: '#7A5230' }], mangosteen: ['round', { r: '#4A1F3A', W: '#F2EEE4', g: '#4E8B35', l: '#4E8B35' }],
+  // 水果
+  apple: ['round'], pear: ['pear'], banana: ['banana'], strawberry: ['berry'],
+  blueberry: ['round', { r: '#3D4F9A', W: '#7C8CD0', g: '#3D4F9A', l: '#3D4F9A' }], orange: ['round', { r: '#F08A24', W: '#FBC27A', l: '#4E8B35' }], avocado: ['avocado'],
+  // 肉蛋鱼豆
+  beef: ['steak'], pork: ['steak', { r: '#E79A9A', w: '#FBEDE6' }], chicken: ['drumstick'], egg: ['egg'],
+  fish: ['fish'], salmon: ['fish', { f: '#F08A6A', t: '#D66A4A' }], cod: ['fish', { f: '#C9CDD2', t: '#A3A9B0' }], tuna: ['fish', { f: '#3E5B7A', t: '#2B4460' }], mackerel: ['fish', { f: '#5A86A6', t: '#36607E', e: '#0E1A22' }],
+  shrimp: ['shrimp'], tofu: ['tofu'], beans: ['beans'],
+  redBeans: ['beans'], soybeans: ['beans', { b: '#E2C27A', W: '#F4DFA8' }], mungBeans: ['beans', { b: '#5E9C3C', W: '#9BD16B' }],
+  soySprouts: ['sprout'], mungSprouts: ['sprout', { y: '#A7D46B' }], snowPeas: ['pod', { p: '#7DBA4C' }], greenPeas: ['pod'],
+  // 奶类
+  milk: ['carton'], cheese: ['cheese'], cheddar: ['cheese', { y: '#F0A13A', Y: '#C97A1E' }], mozzarella: ['cheese', { y: '#EFE7D2', Y: '#CFC2A2' }],
+  parmesan: ['cheese', { y: '#EEDDA6', Y: '#CDB777' }], creamCheese: ['butter', { y: '#F1EBDD', Y: '#D6CBB2' }], yogurt: ['cup'], butter: ['butter'],
+  // 油脂坚果
+  oliveOil: ['bottle'], sesameOil: ['bottle', { g: '#B06A2A', G: '#E0A060' }], peanutButter: ['jar'], almond: ['nut'], walnut: ['walnut'], chia: ['seeds', { s: '#4A4A4A' }],
+  // 用品
+  chefKnife: ['knife'], paringKnife: ['knife', { h: '#C2462E' }], peeler: ['knife', { b: '#8FA3B5', B: '#6B7F91', h: '#4E9A3A' }], cuttingBoard: ['board'],
+  fryingPan: ['pan'], wok: ['pan', { k: '#1E1E22', K: '#3A3A40' }], stockpot: ['pot'], dutchOven: ['pot', { k: '#C2462E', K: '#E07A5F', h: '#7E2A1E' }],
+  riceCooker: ['cooker'], airFryer: ['fryer'], blender: ['blender'], oven: ['fryer', { k: '#B9C0C7', w: '#3A3A40', h: '#8A939C' }],
+  glassBox: ['box'], lunchBox: ['box', { b: '#E07A5F', c: '#F2C4B5', w: '#FBEDE6' }], storageJar: ['jar', { r: '#6B7F91', b: '#D6E4EE', W: '#F2F7FA' }],
+  lipstick: ['lipstick'], cream: ['jar', { r: '#E8B4C0', b: '#F6E3E7', W: '#FFFFFF' }], serum: ['bottle', { c: '#D9B45A', g: '#E8A0B0', G: '#F6D0D8' }],
+  dishSoap: ['bottle', { c: '#2E6FA8', g: '#5FA6D9', G: '#B9DDF2' }], sponge: ['sponge'], cloth: ['sponge', { y: '#E58FA0', Y: '#C9667A', g: '#E58FA0' }],
+}
+
+const SPRITE_CACHE = {}
+function spriteURL(key) {
+  if (SPRITE_CACHE[key]) return SPRITE_CACHE[key]
+  const [base, over] = S[key] || ['round']
+  const t = T[base]
+  const pal = { ...t.p, ...(over || {}) }
+  const N = 12, rows = t.g, top = Math.floor((N - rows.length) / 2)
+  const cv = document.createElement('canvas'); cv.width = N; cv.height = N
+  const cx = cv.getContext('2d')
+  rows.forEach((row, y) => [...row].forEach((ch, x) => { if (pal[ch]) { cx.fillStyle = pal[ch]; cx.fillRect(x, y + top, 1, 1) } }))
+  return (SPRITE_CACHE[key] = cv.toDataURL())
+}
+function spriteImg(key, px) {
+  return `<img src="${spriteURL(key)}" width="${px}" height="${px}" alt="" draggable="false" style="image-rendering:pixelated;display:block;-webkit-user-drag:none;pointer-events:none">`
+}
+
+// ---------- 数据：按食物金字塔从下到上 ----------
+const QS = new URLSearchParams(location.search)
+const LANG = ['zh', 'en', 'ko'].includes(QS.get('lang')) ? QS.get('lang') : 'zh'
+const SB = { url: QS.get('sb'), key: QS.get('k') }
+const EMBED = window.parent !== window
+const TXT = {
+  zh: { title: 'Rankings | 排行榜', back: '← 返回', hint: '点击圆圈展开 · 按住圆圈可以拖动 · 拖动空白处转动视角', close: '关闭', go: '查看详情 →', ph: '搜索，如 绿豆 / cheese / 砧板', phm: '搜索，如 绿豆 / cheese', more: '更多', moreAll: '全部', none: '还没有商品排行，敬请期待', loading: '加载中…', foodSub: 'what to buy when you want meals to feel effortless · 0糖 0加工 0难度', toolsSub: 'the tools that make cooking easy · 让做饭更轻松的用品' },
+  en: { title: 'Rankings', back: '← Back', hint: 'Tap a circle to open · hold to drag · drag the background to turn', close: 'Close', go: 'Details →', ph: 'Search, e.g. mung beans / cheese', phm: 'Search, e.g. cheese', more: 'More', moreAll: 'All', none: 'No product ranking yet — coming soon', loading: 'Loading…', foodSub: 'what to buy when you want meals to feel effortless', toolsSub: 'the tools that make cooking easy' },
+  ko: { title: 'Rankings | 랭킹', back: '← 뒤로', hint: '원을 눌러 열기 · 길게 눌러 끌기 · 빈 곳을 끌어 회전', close: '닫기', go: '자세히 →', ph: '검색, 예: 녹두 / cheese', phm: '검색, 예: cheese', more: '더보기', moreAll: '전체', none: '아직 상품 랭킹이 없어요', loading: '불러오는 중…', foodSub: 'what to buy when you want meals to feel effortless · 설탕 0 · 가공 0 · 난이도 0', toolsSub: 'the tools that make cooking easy' },
+}[LANG]
+const both = (en, zh) => [en, zh].filter(Boolean).join(' | ')
+const listName = (en, zh) => (en ? `${en.toLowerCase()} / ${zh}` : zh)
+const pickName = (n) => n?.[LANG] || n?.zh || n?.en || ''
+const subName = (n) => (LANG === 'en' ? '' : n?.en || '')
+async function sbGet(path) {
+  const r = await fetch(`${SB.url}/rest/v1/${path}`, { headers: { apikey: SB.key, Authorization: `Bearer ${SB.key}` } })
+  if (!r.ok) throw new Error(r.status)
+  return r.json()
+}
+async function loadTree() {
+  if (!SB.url || !SB.key) return null
+  try {
+    const rows = await sbGet('ranking_nodes?select=id,parent_id,domain,slug,name,icon,position,layout,soon,ingredient_id&order=position')
+    if (!rows.length) return null
+    const kids = (id) => rows.filter((r) => r.parent_id === id).sort((a, b) => a.position - b.position)
+    const ic = (r) => (r.icon || '').split(',').filter(Boolean)
+    const meta = (r) => ({ slug: r.slug, ing: r.ingredient_id })
+    const leaf = (r) => [pickName(r.name), subName(r.name), ic(r)[0], undefined, meta(r)]
+    const node2 = (r) => { const k = kids(r.id); return k.length ? [pickName(r.name), subName(r.name), ic(r)[0], k.map(leaf), meta(r)] : leaf(r) }
+    const out = { DOMAINS: [], maps: {} }
+    for (const d of kids(null)) {
+      out.DOMAINS.push({ id: d.domain, icons: ic(d), zh: pickName(d.name), en: subName(d.name) + (d.soon ? (LANG === 'en' ? ' · soon' : ' · 即将上线') : ''), soon: d.soon })
+      out.maps[d.domain] = kids(d.id).map((g) => ({ id: g.slug.replace(d.domain + '-', ''), slug: g.slug, icons: ic(g), zh: pickName(g.name), en: subName(g.name), level: 1, layout: g.layout, kids: kids(g.id).map(node2) }))
+    }
+    return out
+  } catch (e) { console.warn('rank tree', e); return null }
+}
+const TREE = await loadTree()
+const GROUPS_FALLBACK = [
+  { id: 'grain', icons: ['rice','bread','corn','oats'], zh: '谷物', en: 'Grains', level: 2, kids: [
+    ['大米','Rice','rice',[['白米','White rice','whiteRice'],['糙米','Brown rice','brownRice'],['糯米','Glutinous rice','glutinous'],['杂粮米','Mixed grains','mixedRice']]],
+    ['燕麦','Oats','oats'],['全麦面包','Whole-wheat bread','bread'],['意面','Pasta','pasta'],['玉米','Corn','corn'],['红薯','Sweet potato','sweetPotato'],['年糕','Rice cakes','ricecake'],['荞麦面','Buckwheat noodles','buckwheat'],['藜麦','Quinoa','quinoa'] ] },
+  { id: 'veg', icons: ['broccoli','tomato','carrot','eggplant'], zh: '蔬菜', en: 'Vegetables', level: 1, kids: [
+    ['绿色','Green','broccoli',[['西兰花','Broccoli','broccoli'],['菠菜','Spinach','spinach'],['生菜','Lettuce','lettuce'],['黄瓜','Cucumber','cucumber'],['西葫芦','Zucchini','zucchini'],['青椒','Green pepper','greenPepper'],['芦笋','Asparagus','asparagus'],['大葱','Green onion','greenOnion']]],
+    ['红色','Red','tomato',[['番茄','Tomato','tomato'],['红彩椒','Red pepper','pepper'],['辣椒','Chili','chili'],['甜菜','Beet','beet'],['樱桃萝卜','Red radish','redRadish']]],
+    ['黄色','Yellow & orange','carrot',[['胡萝卜','Carrot','carrot'],['南瓜','Pumpkin','pumpkin'],['黄彩椒','Yellow pepper','yellowPepper']]],
+    ['白色','White','mushroom',[['白菜','Napa cabbage','cabbage'],['白萝卜','Radish','radish'],['洋葱','Onion','onion'],['大蒜','Garlic','garlic'],['菜花','Cauliflower','cauliflower'],['蘑菇','Mushroom','mushroom']]],
+    ['黑紫色','Black & purple','eggplant',[['茄子','Eggplant','eggplant'],['紫甘蓝','Purple cabbage','purpleCabbage'],['香菇','Shiitake','shiitake'],['黑木耳','Wood ear','woodEar'],['海带','Kelp','kelp'],['海苔','Laver','laver']]] ] },
+  { id: 'fruit', icons: ['apple','banana','greenGrape','blueberry'], zh: '水果', en: 'Fruit', level: 1, kids: [
+    ['红色','Red','apple',[['苹果','Apple','apple'],['草莓','Strawberry','strawberry'],['樱桃','Cherry','cherry'],['树莓','Raspberry','raspberry'],['西瓜','Watermelon','watermelon'],['无籽红提','Seedless red grapes','redGrape']]],
+    ['黄色','Yellow & orange','banana',[['香蕉','Banana','banana'],['橙子','Orange','orange'],['橘子','Mandarin','mandarin'],['柠檬','Lemon','lemon'],['芒果','Mango','mango'],['菠萝','Pineapple','pineapple'],['木瓜','Papaya','papaya'],['桃','Peach','peach'],['黄金瓜','Golden melon','goldMelon'],['哈密瓜','Cantaloupe','cantaloupe']]],
+    ['绿色','Green','greenGrape',[['阳光玫瑰','Shine Muscat','shineMuscat'],['青提','Green grapes','greenGrape'],['猕猴桃','Kiwi','kiwi'],['青柠','Lime','lime']]],
+    ['白色','White','whitePear',[['梨','Pear','whitePear'],['荔枝','Lychee','lychee'],['山竹','Mangosteen','mangosteen']]],
+    ['黑紫色','Black & purple','blueberry',[['蓝莓','Blueberry','blueberry'],['黑提','Black grapes','blackGrape'],['李子','Plum','plum'],['葡萄干','Raisins','raisin']]] ] },
+  { id: 'protein', icons: ['beef','egg','fish','beans'], zh: '肉蛋鱼豆', en: 'Meat, eggs, fish & beans', level: 3, kids: [
+    ['牛肉','Beef','beef'],['猪肉','Pork','pork'],['鸡肉','Chicken','chicken'],['鸡蛋','Eggs','egg'],
+    ['鱼','Fish','fish',[['三文鱼','Salmon','salmon'],['鳕鱼','Cod','cod'],['金枪鱼','Tuna','tuna'],['青花鱼','Mackerel','mackerel']]],
+    ['虾','Shrimp','shrimp'],['豆腐','Tofu','tofu'],
+    ['豆类','Beans','beans',[['红豆','Red beans','redBeans'],['黄豆','Soybeans','soybeans'],['绿豆','Mung beans','mungBeans'],['黄豆芽','Soybean sprouts','soySprouts'],['绿豆芽','Mung bean sprouts','mungSprouts'],['荷兰豆','Snow peas','snowPeas'],['豌豆','Green peas','greenPeas']]] ] },
+  { id: 'dairy', icons: ['milk','cheese','butter'], zh: '奶类', en: 'Dairy', level: 3, kids: [
+    ['牛奶','Milk','milk'],
+    ['奶酪','Cheese','cheese',[['切达','Cheddar','cheddar'],['马苏里拉','Mozzarella','mozzarella'],['帕玛森','Parmesan','parmesan'],['奶油奶酪','Cream cheese','creamCheese']]],
+    ['酸奶','Yogurt','yogurt'],['黄油','Butter','butter'] ] },
+  { id: 'fat', icons: ['oliveOil','peanutButter','walnut'], zh: '油脂坚果', en: 'Healthy fats & nuts', level: 4, kids: [
+    ['橄榄油','Olive oil','oliveOil'],['芝麻油','Sesame oil','sesameOil'],['花生酱','Peanut butter','peanutButter'],['杏仁','Almonds','almond'],['核桃','Walnuts','walnut'],['奇亚籽','Chia seeds','chia'] ] },
+  { id: 'season', icons: ['soySauce','blackPepper','garlic','basil'], zh: '辛香调味料', en: 'Seasonings', level: 5, kids: [
+    ['基础调味','Basics','salt',[['盐','Salt','salt'],['酿造酱油','Brewed soy sauce','soySauce'],['醋','Vinegar','vinegar'],['料酒','Cooking wine','cookingWine'],['代糖 / 无糖糖浆','Sugar-free sweetener','sweetener']]],
+    ['辛香料','Spices','blackPepper',[['胡椒','Pepper','blackPepper'],['辣椒粉','Chili flakes','chiliFlakes'],['孜然','Cumin','cumin'],['红椒粉','Paprika','paprika'],['姜黄','Turmeric','turmeric'],['姜','Ginger','ginger'],['肉桂','Cinnamon','cinnamon'],['咖喱粉','Curry powder','curry'],['蒜','Garlic','garlic']]],
+    ['香草','Herbs','basil',[['罗勒','Basil','basil'],['香菜','Cilantro','cilantro'],['欧芹','Parsley','parsley'],['迷迭香','Rosemary','rosemary'],['牛至','Oregano','oregano']]] ] },
+]
+const TOOLS_FALLBACK = [
+  { id: 'knife', icons: ['chefKnife','cuttingBoard'], zh: '刀具砧板', en: 'Knives & boards', level: 2, kids: [
+    ['菜刀','Chef’s knife','chefKnife'],['水果刀','Paring knife','paringKnife'],['削皮刀','Peeler','peeler'],['砧板','Cutting board','cuttingBoard'] ] },
+  { id: 'pans', icons: ['fryingPan','stockpot','dutchOven'], zh: '锅具', en: 'Pots & pans', level: 2, kids: [
+    ['平底锅','Frying pan','fryingPan'],['炒锅','Wok','wok'],['汤锅','Stockpot','stockpot'],['珐琅锅','Dutch oven','dutchOven'] ] },
+  { id: 'appliance', icons: ['riceCooker','airFryer','blender'], zh: '小家电', en: 'Small appliances', level: 2, kids: [
+    ['电饭锅','Rice cooker','riceCooker'],['空气炸锅','Air fryer','airFryer'],['搅拌机','Blender','blender'],['烤箱','Oven','oven'] ] },
+  { id: 'storage', icons: ['glassBox','lunchBox'], zh: '收纳', en: 'Storage', level: 2, kids: [
+    ['玻璃保鲜盒','Glass containers','glassBox'],['便当盒','Lunch box','lunchBox'],['密封罐','Storage jars','storageJar'] ] },
+  { id: 'clean', icons: ['dishSoap','sponge'], zh: '清洁', en: 'Cleaning', level: 2, kids: [
+    ['洗洁精','Dish soap','dishSoap'],['海绵','Sponge','sponge'],['抹布','Cloth','cloth'] ] },
+]
+const DOMAINS_FALLBACK = [
+  { id: 'food', icons: ['rice', 'apple', 'carrot', 'egg'], zh: '食物', en: 'Food' },
+  { id: 'tools', icons: ['fryingPan', 'chefKnife', 'riceCooker'], zh: '用品', en: 'Kitchen' },
+  { id: 'beauty', icons: ['lipstick', 'cream', 'serum'], zh: '美妆', en: 'Beauty · 即将上线', soon: true },
+]
+const DOMAINS = TREE ? TREE.DOMAINS : DOMAINS_FALLBACK
+const GROUPS = TREE ? (TREE.maps.food || []) : GROUPS_FALLBACK
+const TOOLS = TREE ? (TREE.maps.tools || []) : TOOLS_FALLBACK
+const MAPS = { food: GROUPS, tools: TOOLS }
+let mode = 'top'
+const MAX_KIDS = 8 // 超过的收进「更多」
+const SIZE0 = { 1: 116, 2: 116, 3: 116, 4: 116, 5: 116 } // 所有大类圆圈一样大 // 越往下（吃得越多）圆越大
+// 小屏幕整体缩小
+const SC = () => Math.min(1.3, Math.max(.6, Math.min(innerWidth / 1280, innerHeight / 800))) * Math.min(1, innerHeight / 760)
+// 建好以后屏幕再变：G = 现在的比例 ÷ 建的时候的比例，所有泡泡一起放大缩小
+let SCb = 1, G = 1
+const SIZE = new Proxy({}, { get: (_, k) => Math.round(SIZE0[k] * SC()) })
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
+const touch = matchMedia('(hover: none)').matches
+if (touch) {
+  document.getElementById('hint').textContent = '点击展开 · 按住圆圈可以拖动 · 点空白处收起'
+}
+
+const world = document.getElementById('world')
+const stems = document.getElementById('stems')
+let W = innerWidth, H = innerHeight
+
+// ---------- 节点 + 弹簧物理 ----------
+const nodes = [] // {el, x,y,z, vx,vy,vz, tx,ty,tz, s, ts, o, to, ...}
+function makeNode(cls, size, emoji, zh, en, extra = '') {
+  const el = document.createElement('div')
+  el.className = 'node ' + cls
+  // 大类：几种相关的小图拼在一起；小类：一个图
+  const inner = Array.isArray(emoji)
+    ? `<span class="cluster n${emoji.length}">${emoji.map(k => spriteImg(k, Math.round(size * (emoji.length > 3 ? .28 : .3)))).join('')}</span>`
+    : String(emoji).startsWith('+')
+      ? `<span class="emoji" style="font-size:${Math.round(size * .3)}px">${emoji}</span>`
+      : spriteImg(emoji, Math.round(size * .56))
+  el.innerHTML = `<div class="bubble" style="width:${size}px;height:${size}px"><i class="pxs"></i>${inner}${extra}</div>
+    <div class="label"><b>${zh}</b><span>${en}</span></div>`
+  world.appendChild(el)
+  const n = { el, size, x: W / 2, y: H / 2, z: -400, vx: 0, vy: 0, vz: 0, tx: 0, ty: 0, tz: 0, s: .4, vs: 0, ts: 1, o: 0, to: 1, phase: Math.random() * 6.28 }
+  nodes.push(n)
+  return n
+}
+
+// 金字塔布局：第 4 层在最上面
+function layout() {
+  W = innerWidth; H = innerHeight
+  // 从顶部标题栏下面开始排（手机上标题栏比较高）
+  const headH = document.querySelector('header').getBoundingClientRect().bottom
+  let top = Math.max(H < 640 ? 150 : 175, headH + 70), bottom = H - (W < 700 ? 210 : 205)
+  if (H < 760) { top = headH + 30; bottom = H - 100 } // 矮屏：少留空白，提示文字也藏起来
+  if (mode === 'top') {
+    const mid = (top + bottom) / 2
+    const pos = W < 700
+      ? [[.34, -.32], [.66, .02], [.36, .36]]
+      : [[.33, -.12], [.66, -.2], [.52, .3]]
+    groups.forEach((g, i) => { g.home = { x: W * pos[i][0], y: mid + (bottom - top) * pos[i][1] * (W < 700 ? 1 : .9), z: 0 } })
+    return
+  }
+  if (mode === 'tools') {
+    // 按做饭的流程：准备 → 烹饪 → 收纳 → 清洁，排成上下错开的两行
+    const n = groups.length, mid = (top + bottom) / 2
+    groups.forEach((g, i) => {
+      const x = W * (.14 + .72 * (i / (n - 1)))
+      g.home = { x, y: mid + (i % 2 ? 100 : -100) * (W < 700 ? .9 : 1), z: 0 }
+      if (W < 700) g.home = { x: W * (i % 2 ? .7 : .3), y: top + 40 + i * ((bottom - top - 40) / (n - 1)), z: 0 }
+    })
+    return
+  }
+  // 七个大类排成一个蜂窝形（2-3-2），每两个相邻泡泡的距离完全一样
+  // 上：油脂坚果 · 辛香调味料（金字塔外）｜中：谷物 · 肉蛋鱼豆 · 奶类｜下：蔬菜 · 水果（吃得最多）
+  const R = SIZE[1] / 2, lab = W < 700 ? 60 : 48
+  const d = Math.min((bottom - top - R * 2 - lab) / (2 * .866), (W - 32 - R * 2) / 2, 300)
+  const dy = Math.min((bottom - top - R * 2 - lab) / 2, Math.max(d * .866, R * 2 + lab + 18)), cy = (top + bottom - lab) / 2, cx = W / 2
+  const P = {
+    fat: [-.5, -1], season: [.5, -1],
+    grain: [-1, 0], protein: [0, 0], dairy: [1, 0],
+    veg: [-.5, 1], fruit: [.5, 1],
+  }
+  // 后台新加、还没设位置的大类：排在最下面一行
+  const extra = groups.filter((g) => !g.data.layout && !P[g.data.id])
+  for (const g of groups) {
+    const ei = extra.indexOf(g)
+    const [px, py] = g.data.layout ? [g.data.layout.x, g.data.layout.y] : P[g.data.id] ? P[g.data.id] : [ei - (extra.length - 1) / 2, 2]
+    g.home = { x: cx + px * d, y: cy + py * dy, z: 0 }
+  }
+}
+
+let groups = []
+function buildGroups(DATA) { return DATA.map(d => {
+  const n = makeNode('group', SIZE[d.level], d.icons, d.zh, d.en, '')
+  n.data = d; n.jx = Math.random() * 2 - 1; n.jy = Math.random() * 2 - 1; n.jz = Math.random() * 2 - 1
+  n.kids = []
+  const shown = d.kids.length > MAX_KIDS ? d.kids.slice(0, MAX_KIDS - 1) : d.kids
+  shown.forEach(([zh, en, e, sub, meta]) => {
+    const c = makeNode('child' + (sub ? ' has-sub' : ''), Math.round(64 * SC()), e, zh, en, sub ? `<span class="badge">${sub.length}</span>` : '')
+    c.parent = n; c.data = { zh, en, e, ...(meta || {}) }; c.kids = []; n.kids.push(c)
+    if (sub) sub.forEach(([zh2, en2, e2, , m2]) => { const s2 = makeNode('child sub', Math.round(52 * SC()), e2, zh2, en2); s2.parent = c; s2.data = { zh: zh2, en: en2, e: e2, ...(m2 || {}) }; s2.to = 0; s2.ts = .2; c.kids.push(s2) })
+  })
+  if (d.kids.length > MAX_KIDS) { const m = makeNode('child more', Math.round(64 * SC()), `+${d.kids.length - shown.length}`, TXT.more, LANG === 'en' ? '' : 'More'); m.parent = n; m.more = true; n.kids.push(m) }
+  n.kids.forEach(c => { c.to = 0; c.ts = .2 })
+  return n
+}) }
+function buildDomains() {
+  return DOMAINS.map(d => {
+    const n = makeNode('group domain' + (d.soon ? ' soon' : ''), Math.round(196 * SC()), d.icons, d.zh, d.en)
+    n.data = d; n.kids = []; n.jx = Math.random() * 2 - 1; n.jy = Math.random() * 2 - 1; n.jz = Math.random() * 2 - 1
+    if (d.soon) n.fade = .5
+    return n
+  })
+}
+// origin：新泡泡从哪里「散落」出来（点中的那个大泡泡的位置）
+function build(m, origin) {
+  mode = m
+  open = null; subOpen = null; held = null; press = null
+  nodes.length = 0; world.innerHTML = ''
+  SCb = SC(); G = 1
+  groups = m === 'top' ? buildDomains() : buildGroups(MAPS[m])
+  layout()
+  groups.forEach((g, i) => {
+    if (origin) { g.x = origin.x; g.y = origin.y; g.z = 0; g.s = .15; g.t0 = performance.now() + i * 45 }
+    else { g.x = g.home.x; g.y = g.home.y + 80; g.z = -500 }
+    g.settle = performance.now() + (origin ? 750 + i * 45 : 600)
+  })
+  measure()
+  wire()
+  const d = DOMAINS.find(x => x.id === m)
+  document.getElementById('crumb').hidden = m === 'top' && innerWidth >= 760 && !EMBED
+  document.getElementById('back').style.visibility = m === 'top' && !EMBED ? 'hidden' : ''
+}
+// 记下每个泡泡（圆 + 文字）占多大地方，用来防止互相重叠
+function measure() {
+  for (const n of nodes) {
+    const lab = n.el.querySelector('.label')
+    n.boxW = Math.max(n.size, lab.offsetWidth) + 10
+    n.boxH = n.size + 8 + lab.offsetHeight + 6
+    n.px = 0; n.py = 0
+  }
+}
+
+// ---------- 展开 / 收起 ----------
+let open = null
+function expand(g) {
+  if (open === g) return
+  document.body.classList.add('isopen')
+  collapseSub()
+  // 先把上一类的分支收回去
+  if (open) open.kids.forEach(c => { c.to = 0; c.ts = .2; c.el.classList.remove('hit') })
+  open = g
+  const n = g.kids.length
+  // 往屏幕里空间更大的方向散开，避免出界
+  // 展开的那一类移到有足够空间的位置（手机上移到屏幕中间），树枝就不会跑出屏幕
+  const small = W < 700
+  const R = small ? Math.min(W / 2 - 78, 118) : 150 + g.size * .25
+  g.focus = small
+    ? { x: W / 2, y: Math.min(Math.max(H * .58, R + document.querySelector('header').getBoundingClientRect().bottom + 50), H - R - 80) }
+    : { x: Math.min(Math.max(g.home.x, R + 90), W - R - 90), y: Math.min(Math.max(g.home.y, R + 190), H - R - 70) }
+  const base = -Math.PI / 2
+  const arc = Math.PI * 2
+  g.kids.forEach((c, i) => {
+    const a = arc >= Math.PI * 2 ? base + (i / n) * arc : base - arc / 2 + (i / (n - 1 || 1)) * arc
+    const r = R * (i % 2 ? (small ? 1.04 : 1.12) : .92)
+    c.ox = Math.cos(a) * r; c.oy = Math.sin(a) * r * .86
+    c.oz = (60 + Math.sin(i * 2.1) * 90) * (small ? .35 : 1) // 有前有后，才有立体感
+    c.to = 1; c.ts = 1
+    c.delay = reduce ? 0 : i * 28
+    c.t0 = performance.now()
+    c.settle = c.t0 + c.delay + 650; c.px = 0; c.py = 0
+  })
+  groups.forEach(o => { if (o !== g) { o.to = small ? .1 : .25; o.ts = .86 } else { o.to = 1; o.ts = small ? .78 : 1 } o.el.classList.toggle('active', o === g) })
+}
+let subOpen = null
+function expandSub(c) {
+  if (subOpen === c) { collapseSub(); return }
+  collapseSub()
+  subOpen = c; c.el.classList.add('subopen')
+  const g = c.parent, n = c.kids.length
+  // 把整簇移动一下，让这个第二层圆圈来到屏幕中间，第三层就有地方散开
+  g.focus0 = g.focus
+  const cx = W / 2, cy = Math.min(Math.max(H * .56, 290), H - 200)
+  g.focus = { x: cx - c.ox, y: cy - c.oy }
+  // 绕着它散开一圈，空出连着大类的那一边
+  const back = Math.atan2(-c.oy, -c.ox)
+  const gap = 1.75
+  const r = W < 700 ? Math.min(W / 2 - 46, 116) : 140
+  c.kids.forEach((k, i) => {
+    const a = back + gap / 2 + (i + .5) / n * (Math.PI * 2 - gap)
+    const rr = r * (n > 6 && i % 2 ? 1.12 : 1)
+    k.ox = Math.cos(a) * rr; k.oy = Math.sin(a) * rr * .9; k.oz = (50 + Math.sin(i * 1.7) * 60) * (W < 700 ? .35 : 1)
+    k.to = 1; k.ts = 1; k.delay = reduce ? 0 : i * 30; k.t0 = performance.now(); k.settle = k.t0 + k.delay + 650; k.px = 0; k.py = 0
+  })
+  g.kids.forEach(o => { o.fade = o === c ? 1 : .22 })
+  g.fade = .45
+}
+function collapseSub() {
+  if (!subOpen) return
+  const g = subOpen.parent
+  subOpen.kids.forEach(k => { k.to = 0; k.ts = .2; k.el.classList.remove('hit') })
+  subOpen.el.classList.remove('subopen')
+  g.kids.forEach(o => { o.fade = 1 }); g.fade = 1
+  if (g.focus0) g.focus = g.focus0
+  subOpen = null
+}
+function collapse() {
+  collapseSub()
+  if (!open) return
+  open.kids.forEach(c => { c.to = 0; c.ts = .2; c.el.classList.remove('hit') })
+  open = null
+  document.body.classList.remove('isopen')
+  groups.forEach(o => { o.to = 1; o.ts = 1; o.el.classList.remove('active') })
+}
+
+// ---------- 交互 ----------
+function wire() {
+if (mode === 'top') {
+  groups.forEach(g => g.el.addEventListener('click', e => {
+    e.stopPropagation(); if (justDragged) return
+    if (g.data.soon) { g.vx += 14; setTimeout(() => { g.vx -= 28 }, 90); setTimeout(() => { g.vx += 14 }, 180); return } // 还没上线：摇一摇
+    hideCard(); build(g.data.id, { x: g.x, y: g.y })
+  }))
+  nodes.forEach(grabbable)
+  return
+}
+groups.forEach(g => {
+  g.el.addEventListener('pointerenter', () => { if (!touch && open !== g) { g.vs += .06; g.vz += 12 } }) // 悬停只轻轻浮起
+  g.el.addEventListener('click', e => { e.stopPropagation(); if (justDragged) return; if (open === g) { collapse(); hideCard() } else { hideCard(); expand(g) } })
+  g.kids.forEach(c => {
+    c.el.addEventListener('click', e => {
+      e.stopPropagation()
+      if (justDragged) return
+      if (c.more) { showMore(g); return }
+      bump(c)
+      if (c.kids && c.kids.length) { hideCard(); expandSub(c) } else showCard(c)
+    })
+    ;(c.kids || []).forEach(k => k.el.addEventListener('click', e => { e.stopPropagation(); if (justDragged) return; bump(k); showCard(k) }))
+  })
+})
+  nodes.forEach(grabbable)
+}
+document.getElementById('stage').addEventListener('click', () => { collapse(); hideCard() })
+// 返回：在本页里从大泡泡点进来的 → 回到大泡泡；从别的页面直接进来的 → 回到来的那一页
+let cameFromTop = false
+document.getElementById('back').addEventListener('click', () => {
+  hideCard(); document.getElementById('q').value = ''
+  if (mode !== 'top' && cameFromTop) { build('top', { x: W / 2, y: H * .55 }); return }
+  if (EMBED) { window.parent.postMessage({ type: 'rank-back' }, '*'); return }
+  // 从本网站的其他页面进来 → 回到那一页；否则（比如直接打开）→ 回到排行榜首页
+  let ref = null; try { ref = document.referrer ? new URL(document.referrer) : null } catch {}
+  if (ref && ref.origin === location.origin && ref.href.split('#')[0] !== location.href.split('#')[0]) { history.length > 1 ? history.back() : (location.href = ref.href); return }
+  build('top', { x: W / 2, y: H * .55 })
+})
+
+function bump(c) { c.vs += .35; c.vz += 25 }
+
+// ---------- 拖动 ----------
+// 按住圆圈移动超过几个像素就开始拖；不移动就是普通点击（展开 / 看排行）
+let held = null, press = null, justDragged = false
+function grabbable(n) {
+  n.el.addEventListener('dragstart', e => e.preventDefault())
+  n.el.addEventListener('pointerdown', e => {
+    e.stopPropagation()
+    if (e.pointerType === 'mouse') e.preventDefault() // 不让浏览器开始拖图片/选文字
+    press = { n, x: e.clientX, y: e.clientY, id: e.pointerId }
+  })
+}
+addEventListener('pointermove', e => {
+  if (!held && press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 6) {
+    held = press.n; held.el.classList.add('held'); held.vs += .15; held.vz += 40
+    try { held.el.setPointerCapture(press.id) } catch {}
+  }
+  if (!held) return
+  if (held.parent) { held.ox = e.clientX - held.parent.x; held.oy = e.clientY - held.parent.y }
+  else {
+    held.home.x = e.clientX; held.home.y = e.clientY
+    if (held.focus) { held.focus.x = e.clientX; held.focus.y = e.clientY }
+  }
+})
+function release() {
+  press = null
+  if (held) { held.el.classList.remove('held'); held.vs -= .1; held = null; justDragged = true; setTimeout(() => { justDragged = false }, 60) }
+}
+addEventListener('pointerup', release)
+addEventListener('pointercancel', release)
+
+// ---------- 信息卡 ----------
+const card = document.getElementById('card')
+let cardOpen = false
+function placeCard(x) { card.classList.toggle('left', x > W / 2) }
+let cardNode = null
+function showCard(c) {
+  cardOpen = true
+  placeCard(c.x)
+  document.getElementById('cAv').innerHTML = spriteImg(c.data.e, 36)
+  document.getElementById('cName').textContent = both(c.data.en, c.data.zh)
+  cardNode = c.data
+  document.getElementById('cGrp').textContent = c.parent.parent ? `${c.parent.parent.data.zh} › ${c.parent.data.zh} · ${c.parent.parent.data.en} › ${c.parent.data.en}` : `${c.parent.data.zh} · ${c.parent.data.en}`
+  document.getElementById('cGrp').textContent = c.parent.parent ? `${c.parent.parent.data.zh} › ${c.parent.data.zh}` : c.parent.data.zh
+  document.getElementById('cGo').hidden = !c.data.slug
+  document.querySelector('#card .note').textContent = ''
+  const list = document.getElementById('cList'), want = c.data
+  if (!c.data.ing || !SB.url) { list.innerHTML = `<li class="none">${TXT.none}</li>`; return card.classList.add('show') }
+  list.innerHTML = `<li class="none">${TXT.loading}</li>`
+  sbGet(`ingredient_products?select=position,product:items(id,title,status)&ingredient_id=eq.${c.data.ing}&order=position&limit=6`).then((rows) => {
+    if (cardNode !== want) return
+    const top = rows.filter((r) => r.product && r.product.status === 'published').slice(0, 3)
+    list.innerHTML = top.length ? top.map((r, i) => `<li><i>${i + 1}</i><span>${pickName(r.product.title)}</span></li>`).join('') : `<li class="none">${TXT.none}</li>`
+  }).catch(() => { if (cardNode === want) list.innerHTML = `<li class="none">${TXT.none}</li>` })
+  card.classList.add('show'); document.getElementById('hint').style.opacity = 0
+}
+function showMore(g) {
+  cardOpen = true
+  placeCard(g.x)
+  const rest = g.data.kids.slice(MAX_KIDS - 1)
+  document.getElementById('cAv').innerHTML = spriteImg(g.data.icons[0], 36)
+  document.getElementById('cName').textContent = `${g.data.en} | ${g.data.zh}`
+  document.getElementById('cGrp').textContent = TXT.moreAll; document.getElementById('cGo').hidden = true; document.querySelector('#card .note').textContent = ''
+  document.getElementById('cList').innerHTML = rest.map(([zh, en, e]) => `<li style="align-items:center"><i style="width:22px">${spriteImg(e, 22)}</i><span>${both(en, zh)}</span></li>`).join('')
+  card.classList.add('show'); document.getElementById('hint').style.opacity = 0
+}
+function hideCard() { cardOpen = false; card.classList.remove('show'); document.getElementById('hint').style.opacity = 1 }
+card.addEventListener('click', e => e.stopPropagation())
+document.getElementById('cClose').onclick = () => { hideCard(); collapse() }
+document.getElementById('cGo').onclick = () => {
+  if (!cardNode?.slug) return
+  if (EMBED) window.parent.postMessage({ type: 'rank-open', slug: cardNode.slug }, '*')
+  else location.href = `./#/rankings/${cardNode.slug}`
+}
+
+// ---------- 搜索 ----------
+const hasQ = (list, q) => list.some(([zh, en, , sub]) => zh.includes(q) || en.toLowerCase().includes(q) || (sub && hasQ(sub, q)))
+let searchTimer = null
+document.getElementById('q').addEventListener('input', e => {
+  const q = e.target.value.trim().toLowerCase()
+  nodes.forEach(n => n.el.classList.remove('hit'))
+  if (!q) return
+  // 要找的东西在另一个大类里 → 先进入那个大类
+  const dom = Object.keys(MAPS).find(m => MAPS[m].some(g => g.zh.includes(q) || g.en.toLowerCase().includes(q) || hasQ(g.kids, q)))
+  if (dom && dom !== mode) {
+    const from = groups.find(g => g.data.id === dom)
+    build(dom, from ? { x: from.x, y: from.y } : { x: W / 2, y: H / 2 })
+    clearTimeout(searchTimer); searchTimer = setTimeout(() => e.target.dispatchEvent(new Event('input')), 700)
+    return
+  }
+  for (const g of groups) for (const c of g.kids) for (const k of c.kids || []) {
+    if (k.data.zh.includes(q) || k.data.en.toLowerCase().includes(q)) {
+      expand(g); setTimeout(() => { expandSub(c); k.el.classList.add('hit'); setTimeout(() => bump(k), 300) }, 250); return
+    }
+  }
+  for (const g of groups) {
+    const all = g.data.kids
+    const idx = all.findIndex(([zh, en]) => zh.includes(q) || en.toLowerCase().includes(q))
+    if (idx >= 0) {
+      expand(g)
+      const c = g.kids[idx] && !g.kids[idx].more ? g.kids[idx] : g.kids.find(k => k.more)
+      if (c) { c.el.classList.add('hit'); setTimeout(() => bump(c), 300) }
+      return
+    }
+    if (g.data.zh.includes(q) || g.data.en.toLowerCase().includes(q)) { expand(g); return }
+  }
+})
+
+// ---------- 视角：鼠标视差 + 拖动转动 ----------
+let rx = 0, ry = 0, trx = 0, try_ = 0, dragging = false, dragStart = null
+addEventListener('pointermove', e => {
+  if (dragging && dragStart) {
+    try_ = dragStart.ry + (e.clientX - dragStart.x) * .12
+    trx = dragStart.rx - (e.clientY - dragStart.y) * .08
+    trx = Math.max(-18, Math.min(18, trx)); try_ = Math.max(-28, Math.min(28, try_))
+  } else if (!touch && !reduce) {
+    try_ = (e.clientX / W - .5) * 10; trx = -(e.clientY / H - .5) * 6
+  }
+})
+document.getElementById('stage').addEventListener('pointerdown', e => {
+  if (e.target.closest('.node')) return
+  dragging = true; dragStart = { x: e.clientX, y: e.clientY, rx: trx, ry: try_ }
+})
+addEventListener('pointerup', () => { dragging = false; dragStart = null; if (touch) { trx *= .5; try_ *= .5 } })
+
+// ---------- 防重叠 ----------
+// 每个泡泡（圆 + 下面的文字）是一个长方形；两个长方形叠在一起时，
+// 沿着需要移动最少的方向把它们推开。被拖着的那个不动，别的给它让路。
+function separate() {
+  const headB = document.querySelector('header').getBoundingClientRect().bottom
+  // 正在散开的泡泡先不管（散开时本来就挤在一起）
+  const now = performance.now()
+  const vis = nodes.filter(n => n.o > .12 && n.s > .45 && n.boxW && !(n.settle && now < n.settle))
+  // 3D 透视：离得近的看起来更大，所以按屏幕上真正的位置和大小来算
+  const PO = 1100, OX = W / 2, OY = H * .45
+  const proj = n => {
+    const p = PO / (PO - Math.min(n.z, 700)), S = n.s * G * p
+    const cx = OX + (n.x - OX) * p, top = OY + (n.y - OY) * p - n.size * S / 2
+    return { p, l: cx - n.boxW * S / 2, r: cx + n.boxW * S / 2, t: top, b: top + n.boxH * S }
+  }
+  const inv = n => n === held ? 0 : n === open ? .25 : n === subOpen ? .35 : n.o < .5 ? 1.6 : 1
+  const move = (n, dx, dy) => { n.x += dx; n.y += dy; n.px = (n.px || 0) + dx; n.py = (n.py || 0) + dy }
+  for (let it = 0; it < 3; it++) {
+    for (let i = 0; i < vis.length; i++) for (let j = i + 1; j < vis.length; j++) {
+      const a = vis[i], b = vis[j]
+      const A = proj(a), B = proj(b)
+      const ox = Math.min(A.r, B.r) - Math.max(A.l, B.l), oy = Math.min(A.b, B.b) - Math.max(A.t, B.t)
+      if (ox <= 0 || oy <= 0) continue
+      const ia = inv(a), ib = inv(b)
+      if (ia + ib === 0) continue
+      let dx = 0, dy = 0
+      if (ox < oy) dx = ((A.l + A.r) < (B.l + B.r) ? -1 : 1) * ox; else dy = ((A.t + A.b) < (B.t + B.b) ? -1 : 1) * oy
+      const ka = ia / (ia + ib) * .6, kb = ib / (ia + ib) * .6
+      move(a, dx * ka / A.p, dy * ka / A.p)
+      move(b, -dx * kb / B.p, -dy * kb / B.p)
+    }
+    // 不出屏幕：上面让开标题栏，下面让开提示文字
+    for (const n of vis) {
+      if (n === held) continue
+      const P = proj(n)
+      let dx = 0, dy = 0
+      if (P.l < 6) dx = 6 - P.l; else if (P.r > W - 6) dx = W - 6 - P.r
+      if (P.t < headB + 8) dy = headB + 8 - P.t; else if (P.b > H - 44) dy = H - 44 - P.b
+      if (dx || dy) move(n, dx / P.p, dy / P.p)
+    }
+  }
+  // 没有碰撞时慢慢回到原位
+  for (const n of nodes) { if (n.px) n.px *= .98; if (n.py) n.py *= .98 }
+}
+
+// ---------- 动画循环 ----------
+const K = reduce ? .5 : .085, D = reduce ? .3 : .76 // 弹簧强度 / 阻尼：数值越小越「弹」
+let last = performance.now()
+function tick(now) {
+  const t = now / 1000
+  last = now
+  rx += (trx - rx) * .08; ry += (try_ - ry) * .08
+  world.style.transform = `rotateX(${rx}deg) rotateY(${ry}deg)`
+
+  // 大类：在自己的位置附近轻轻漂浮
+  for (const g of groups) {
+    const f = reduce ? 0 : 1
+    const at = open === g && g.focus ? g.focus : g.home
+    if (g.t0 && now < g.t0) { g.tx = g.x; g.ty = g.y; continue } // 依次散开
+    g.tx = at.x + (g.px || 0) + Math.sin(t * .6 + g.phase) * 6 * f
+    g.ty = at.y + (g.py || 0) + Math.cos(t * .5 + g.phase) * 8 * f
+    g.tz = g.home.z * (W < 700 ? .3 : 1) + (open === g ? (W < 700 ? 40 : 120) : open ? -160 : 0) + (held === g ? 80 : 0)
+    if (open !== g) g.ts = held === g ? 1.12 : (open ? .86 : 1)
+  }
+  // 小类：从中心弹出到四周
+  for (const g of groups) for (const c of g.kids) {
+    const out = c.to > .5 && (now - (c.t0 || 0)) > (c.delay || 0)
+    const sway = reduce ? 0 : Math.sin(t * 1.3 + c.phase) * 4
+    c.tx = g.x + (out ? c.ox * G + (c.px || 0) + sway : 0)
+    c.ty = g.y + (out ? c.oy * G + (c.py || 0) + Math.cos(t * 1.1 + c.phase) * 4 * (reduce ? 0 : 1) : 0)
+    c.tz = g.z + (out ? c.oz : -40)
+    c.ts = out ? (held === c ? 1.18 : 1) : .2
+  }
+  for (const g of groups) for (const c of g.kids) for (const k of c.kids || []) {
+    const out = subOpen === c && k.to > .5 && (now - (k.t0 || 0)) > (k.delay || 0)
+    let tx = c.x + (out ? k.ox * G + (k.px || 0) + (reduce ? 0 : Math.sin(t * 1.4 + k.phase) * 3) : 0)
+    let ty = c.y + (out ? k.oy * G + (k.py || 0) + (reduce ? 0 : Math.cos(t * 1.2 + k.phase) * 3) : 0)
+    if (out) { tx = Math.min(Math.max(tx, 36), W - 36); ty = Math.min(Math.max(ty, 150), H - 70) } // 不出屏幕
+    k.tx = tx; k.ty = ty; k.tz = c.z + (out ? k.oz : -30)
+    k.ts = out ? (held === k ? 1.18 : 1) : .2
+  }
+  const lines = []
+  for (const n of nodes) {
+    n.vx = (n.vx + (n.tx - n.x) * K) * D; n.x += n.vx
+    n.vy = (n.vy + (n.ty - n.y) * K) * D; n.y += n.vy
+  }
+  separate()
+  for (const n of nodes) {
+    n.vz = (n.vz + (n.tz - n.z) * K) * D; n.z += n.vz
+    n.vs = (n.vs + (n.ts - n.s) * K * 1.4) * D; n.s += n.vs
+    n.o += (n.to * (n.fade ?? 1) - n.o) * .14
+    const half = n.size / 2
+    n.el.style.transform = `translate3d(${n.x - half}px, ${n.y - half}px, ${n.z}px) scale(${Math.max(.01, n.s * G)})`
+    n.el.style.opacity = n.o.toFixed(3)
+    n.el.style.zIndex = Math.round(1000 + n.z)
+    n.el.style.pointerEvents = n.o < .3 && n.parent ? 'none' : ''
+  }
+  // 茎：用圆圈在屏幕上的真实位置来画（3D 透视之后）
+  if (open || groups.some(g => g.kids.some(c => c.o > .05))) {
+    const center = el => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2] }
+    for (const g of groups) {
+      if (!g.kids.some(c => c.o > .05)) continue
+      const [px, py] = center(g.el.firstElementChild)
+      for (const c of g.kids) if (c.o > .05) {
+        const [cx, cy] = center(c.el.firstElementChild); lines.push(`<line x1="${px}" y1="${py}" x2="${cx}" y2="${cy}" opacity="${(c.o * .9).toFixed(2)}" />`)
+        for (const k of c.kids || []) if (k.o > .05) { const [kx, ky] = center(k.el.firstElementChild); lines.push(`<line x1="${cx}" y1="${cy}" x2="${kx}" y2="${ky}" opacity="${(k.o * .9).toFixed(2)}" />`) }
+      }
+    }
+  }
+  stems.innerHTML = lines.join('')
+  requestAnimationFrame(tick)
+}
+// 像素圆：16×16 格子的阶梯形外轮廓（所有大小共用，按百分比）
+;(function () {
+  const N = 16, r = N / 2, right = [], left = []
+  for (let y = 0; y < N; y++) {
+    const dy = y + .5 - r, w = Math.round(Math.sqrt(Math.max(0, r * r - dy * dy)))
+    right.push([r + w, y], [r + w, y + 1]); left.unshift([r - w, y + 1], [r - w, y])
+  }
+  const pts = [...right, ...left].map(([x, y]) => `${(x / N * 100).toFixed(2)}% ${(y / N * 100).toFixed(2)}%`)
+  document.documentElement.style.setProperty('--pix', `polygon(${pts.join(',')})`)
+})()
+
+build('top')
+requestAnimationFrame(tick)
+let rsz = null
+addEventListener('resize', () => {
+  clearTimeout(rsz)
+  rsz = setTimeout(() => {
+    G = SC() / SCb
+    layout()
+    for (const n of nodes) { n.px = 0; n.py = 0 }
+    if (open) { const g = open, sub = subOpen; open = null; subOpen = null; expand(g); if (sub) expandSub(sub) }
+  }, 80)
+})
+
+// ===== 视图切换：泡泡 / 金字塔 / 清单（用同一份分类数据） =====
+let view = 'bubbles'
+const altEl = document.getElementById('alt')
+const leaves = (g) => g.kids.flatMap(k => k[3] ? k[3].map(x => ({ item: x, sub: k })) : [{ item: k, sub: null }])
+function cardFor(ev, g, sub, item) {
+  const fake = { x: ev.clientX, data: { zh: item[0], en: item[1], e: item[2], ...(item[4] || {}) } }
+  fake.parent = sub ? { data: { zh: sub[0], en: sub[1] }, parent: { data: g } } : { data: g, parent: null }
+  showCard(fake)
+}
+const icoHTML = (gid, item, px, sub) => `<button class="ico" title="${item[1]} | ${item[0]}" data-g="${gid}" data-i="${item[2]}" data-z="${item[0]}"${sub ? ` data-s="${sub[0]}"` : ''}>${spriteImg(item[2], px)}</button>`
+function renderList() {
+  const D = MAPS[mode], dm = DOMAINS.find(x => x.id === mode)
+  const sub = mode === 'food' ? TXT.foodSub : TXT.toolsSub
+  const order = mode === 'food' ? ['veg', 'fruit', 'grain', 'protein', 'dairy', 'fat', 'season'] : D.map(g => g.id)
+  let html = `<div class="listv"><h2 class="serif">${dm.en ? dm.en.replace(/ · .*/, '').toUpperCase() + ' / ' : ''}${dm.zh}</h2><p class="sub">${sub}</p><div class="lgrid">`
+  for (const id of order) {
+    const g = D.find(x => x.id === id)
+    const lis = g.kids.map(k => k[3]
+      ? `<li class="grp" data-g="${id}" data-i="${k[3][0][2]}" data-z="${k[3][0][0]}" data-s="${k[0]}">${listName(k[1], k[0])}<ul class="l3">${k[3].map(x => `<li class="sx" data-g="${id}" data-i="${x[2]}" data-z="${x[0]}" data-s="${k[0]}" title="${x[1]} | ${x[0]}">${listName(x[1], x[0])}</li>`).join('')}</ul></li>`
+      : `<li data-g="${id}" data-i="${k[2]}" data-z="${k[0]}">${listName(k[1], k[0])}</li>`).join('')
+    html += `<section class="lcard"><h3>${g.en ? `${g.en} / ` : ""}<span>${g.zh}</span></h3><ul>${lis}</ul></section>`
+  }
+  altEl.innerHTML = html + '</div></div>'
+}
+function renderAlt() {
+  altEl.style.top = Math.ceil(document.querySelector('header').getBoundingClientRect().bottom + 6) + 'px'
+  renderList()
+}
+function setView(v) {
+  view = v; hideCard(); collapse()
+  document.querySelectorAll('#views button').forEach(b => b.classList.toggle('on', b.dataset.v === v))
+  document.body.classList.toggle('alt', v !== 'bubbles' && mode !== 'top')
+  if (v !== 'bubbles' && mode !== 'top') renderAlt()
+}
+document.querySelectorAll('#views button').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); setView(b.dataset.v) }))
+altEl.addEventListener('click', e => {
+  const mo = e.target.closest('[data-more]')
+  if (mo) { e.stopPropagation(); const g = MAPS[mode].find(x => x.id === mo.dataset.more); showMore({ x: e.clientX, data: { ...g, kids: [null, null, null, null, null, null, null].concat(leaves(g).map(x => x.item)) } }); return }
+  const t = e.target.closest('[data-i]'); if (!t) { hideCard(); return }
+  e.stopPropagation()
+  const g = MAPS[mode].find(x => x.id === t.dataset.g)
+  let sub = null, item = null
+  for (const k of g.kids) {
+    if (k[3]) { if (t.dataset.s === k[0]) { sub = k; item = k[3].find(x => x[0] === t.dataset.z) } }
+    else if (!t.dataset.s && k[0] === t.dataset.z) item = k
+  }
+  if (t.classList.contains('grp') && sub) { // 点了颜色/小类这一行 → 显示这一类
+    showMore({ x: e.clientX, data: { ...g, en: sub[1], zh: sub[0], icons: [sub[2]], kids: [null, null, null, null, null, null, null].concat(sub[3]) } }); return
+  }
+  if (item) cardFor(e, g, sub, item)
+})
+const _build = build
+let fromPop = false
+build = function (m, origin) {
+  const prev = mode
+  _build(m, origin)
+  if (m !== 'top' && !fromPop && prev === 'top') cameFromTop = true
+  document.getElementById('views').hidden = m === 'top'
+  setView(view)
+}
+document.getElementById('views').hidden = true
+// 直接打开 #food / #tools 时进入对应大类；这时点「返回」会回到用户来的那一页
+const startHash = location.hash.slice(1)
+if (MAPS[startHash]) { fromPop = true; build(startHash, { x: W / 2, y: H * .55 }); fromPop = false; cameFromTop = false }
+document.getElementById('q').addEventListener('input', e => {
+  if (view === 'bubbles') return
+  const q = e.target.value.trim().toLowerCase()
+  setTimeout(() => {
+    altEl.querySelectorAll('.hit').forEach(x => x.classList.remove('hit'))
+    if (!q) return
+    // 只比对每一行自己的名字（不含下一层的内容），这样搜「胡萝卜」只亮胡萝卜那一行
+    const own = x => (x.classList.contains('grp') ? x.firstChild.textContent : x.textContent).toLowerCase()
+    const hits = [...altEl.querySelectorAll('li')].filter(x => own(x).includes(q))
+    hits.forEach(x => x.classList.add('hit'))
+    if (hits[0]) { // 把结果滚到列表区域靠上（第 3~5 行左右），避免被手机键盘挡住
+      const y = hits[0].getBoundingClientRect().top - altEl.getBoundingClientRect().top + altEl.scrollTop - 72
+      altEl.scrollTo({ top: Math.max(0, y), behavior: 'smooth' })
+    }
+  }, 760)
+})
+// 手机：搜索框缩短 20%，和「返回」排在同一行
+const searchEl = document.querySelector('header .search'), crumbEl = document.getElementById('crumb')
+function placeSearch() {
+  const mobile = innerWidth < 760
+  if (mobile && searchEl.parentNode !== crumbEl) crumbEl.appendChild(searchEl)
+  if (!mobile && searchEl.parentNode === crumbEl) document.querySelector('header').insertBefore(searchEl, document.querySelector('.viewsRow').nextSibling)
+  crumbEl.hidden = mode === 'top' && !mobile && !EMBED
+  document.getElementById('q').placeholder = mobile ? TXT.phm : TXT.ph
+}
+document.getElementById('pageTitle').textContent = TXT.title
+document.getElementById('back').textContent = TXT.back
+document.getElementById('hint').textContent = TXT.hint
+document.getElementById('cClose').textContent = TXT.close
+document.getElementById('cGo').textContent = TXT.go
+document.documentElement.lang = LANG
+placeSearch(); addEventListener('resize', placeSearch)
+let altRT; addEventListener('resize', () => { clearTimeout(altRT); altRT = setTimeout(() => { if (document.body.classList.contains('alt')) renderAlt() }, 150) })
+</script>
+</body>
+</html>

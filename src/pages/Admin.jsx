@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import HeroEditor from '../components/HeroEditor.jsx'
 import RankingEditor from '../components/RankingEditor.jsx'
+import CategoryEditor from '../components/CategoryEditor.jsx'
 import ProductImporter from '../components/ProductImporter.jsx'
 import ProductManager from '../components/ProductManager.jsx'
 import { useI18n } from '../lib/i18n.jsx'
@@ -57,6 +58,11 @@ export default function Admin() {
         <ProductImporter onDone={() => setProductsKey((k) => k + 1)} />
         <h2 className="font-serif text-2xl mt-10">{t('admin.products')}</h2>
         <ProductManager reloadKey={productsKey} />
+      </section>
+
+      <section id="categories" className="mt-14 scroll-mt-32">
+        <h2 className="font-serif text-2xl">{t('admin.categories')}</h2>
+        <CategoryEditor />
       </section>
 
       <section id="rankings" className="mt-14 scroll-mt-32">

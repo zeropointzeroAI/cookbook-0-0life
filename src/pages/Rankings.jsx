@@ -1,52 +1,42 @@
+import { useEffect, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useI18n } from '../lib/i18n.jsx'
-import { useAsync } from '../lib/useAsync.js'
-import { listRankings } from '../lib/api.js'
-import { RankingRow } from '../components/Ranking.jsx'
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from '../config.js'
 
-// 排行榜页：顶部像目录一样按大品类分列罗列所有榜单，下面逐行展示
+// 排行榜：泡泡地图 / 清单（public/rankmap.html，嵌在页面里，铺满导航栏下面的空间）
+// 点「查看详情」→ 分类详情页；点「返回」→ 回到用户来的那一页
 export default function Rankings() {
-  const { t, pick } = useI18n()
-  const d = useAsync(() => listRankings(), [])
-  const rankings = (d.data ?? []).filter((r) => r.items.length)
+  const { lang, t } = useI18n()
+  const navigate = useNavigate()
+  const ref = useRef(null)
+  const [h, setH] = useState(600)
 
-  const groups = []
-  for (const r of rankings) {
-    const key = r.category?.id ?? 'other'
-    let g = groups.find((x) => x.key === key)
-    if (!g) groups.push(g = { key, name: r.category ? pick(r.category.name) : t('rank.other'), order: r.category?.sort_order ?? 99, list: [] })
-    g.list.push(r)
-  }
-  groups.sort((a, b) => a.order - b.order)
-  const jump = (id) => document.getElementById(`ranking-${id}`)?.scrollIntoView({ behavior: 'smooth' })
+  useEffect(() => {
+    const fit = () => ref.current && setH(Math.max(420, window.innerHeight - ref.current.getBoundingClientRect().top))
+    fit(); window.addEventListener('resize', fit)
+    const prev = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => { window.removeEventListener('resize', fit); document.body.style.overflow = prev }
+  }, [])
 
+  useEffect(() => {
+    const onMsg = (e) => {
+      if (e.source !== ref.current?.contentWindow) return
+      if (e.data?.type === 'rank-open' && e.data.slug) navigate(`/rankings/${e.data.slug}`)
+      if (e.data?.type === 'rank-back') {
+        if ((window.history.state?.idx ?? 0) > 0) navigate(-1)
+        else navigate('/')
+      }
+    }
+    window.addEventListener('message', onMsg)
+    return () => window.removeEventListener('message', onMsg)
+  }, [navigate])
+
+  const src = `${import.meta.env.BASE_URL}rankmap.html?lang=${lang}&sb=${encodeURIComponent(SUPABASE_URL)}&k=${encodeURIComponent(SUPABASE_ANON_KEY)}`
   return (
-    <main className="max-w-[1720px] mx-auto px-4 sm:px-8 lg:px-24 py-10 sm:py-16">
-      <header className="grid gap-y-8 gap-x-10 grid-cols-2 md:grid-cols-[minmax(0,1.2fr)_repeat(3,minmax(0,1fr))] pb-12 sm:pb-20 border-b border-line">
-        <div className="col-span-2 md:col-span-1">
-          <h1 className="font-serif text-[44px] sm:text-[60px] leading-none">{t('rank.title')}</h1>
-          <p className="mt-4 text-muted text-lg max-w-sm">{t('rank.subtitle')}</p>
-        </div>
-        {groups.map((g) => (
-          <nav key={g.key} aria-label={g.name} className="min-w-0">
-            <p className="text-[17px] font-medium">{g.name}</p>
-            <ul className="mt-2 grid gap-1 pl-4">
-              {g.list.map((r) => (
-                <li key={r.id}>
-                  <button onClick={() => jump(r.id)} className="text-left text-[17px] leading-snug hover:text-primary">
-                    {pick(r.title)} <span className="text-muted">({r.items.length})</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </nav>
-        ))}
-      </header>
-
-      {d.loading && <p className="mt-10 text-muted">{t('common.loading')}</p>}
-      {!d.loading && !rankings.length && <p className="mt-10 text-muted">{t('list.empty')}</p>}
-      <div className="mt-12 sm:mt-16 grid grid-cols-[minmax(0,1fr)] gap-16 sm:gap-20">
-        {rankings.map((r) => <RankingRow key={r.id} ranking={r} />)}
-      </div>
+    <main>
+      <h1 className="sr-only">{t('rank.title')}</h1>
+      <iframe ref={ref} key={lang} src={src} title={t('rank.title')} className="block w-full border-0" style={{ height: h }} />
     </main>
   )
 }
