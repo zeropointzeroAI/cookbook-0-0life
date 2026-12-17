@@ -85,7 +85,7 @@ export default function RecipeDetail() {
   }
   useEffect(() => { if (r?.servings) setServings(r.servings) }, [r?.servings])
 
-  useEffect(() => { if (item.data) document.title = `${enFirst(item.data.title, lang).filter(Boolean).join(' | ')} · 0.0_Cook` }, [item.data, pick, lang])
+  useEffect(() => { if (item.data) document.title = `${enFirst(item.data.title, lang).filter(Boolean).join(' | ')} · 0.0_Life` }, [item.data, pick, lang])
 
   if (item.loading) return <main className="max-w-6xl mx-auto px-4 py-16 text-muted">{t('common.loading')}</main>
   if (!item.data) return <main className="max-w-6xl mx-auto px-4 py-16"><p className="card p-6">{t('recipe.notFound')}</p></main>

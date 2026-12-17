@@ -3,10 +3,10 @@ import { supabase } from '../lib/supabase.js'
 import { useI18n } from '../lib/i18n.jsx'
 import { CONTACT_EMAIL } from '../config.js'
 
-export const CONTACT_TAG = '[0.0_Cook 网站留言]'
+export const CONTACT_TAG = '[0.0_Life 网站留言]'
 const TOPICS = ['partner', 'feedback', 'other']
 
-// 联系我们：存进数据库（后台可看），并发一封标题带「[0.0_Cook 网站留言]」的邮件
+// 联系我们：存进数据库（后台可看），并发一封标题带「[0.0_Life 网站留言]」的邮件
 export default function ContactForm() {
   const { t, lang } = useI18n()
   const [f, setF] = useState({ name: '', email: '', topic: 'partner', message: '', website: '' })
@@ -25,7 +25,7 @@ export default function ContactForm() {
         body: JSON.stringify({
           _subject: `${CONTACT_TAG} ${t(`contact.topic.${f.topic}`)} · ${row.name}`,
           _template: 'table', _captcha: 'false', _replyto: row.email,
-          '来源 Source': '0.0_Cook 网站「联系我们」', '类型 Topic': t(`contact.topic.${f.topic}`),
+          '来源 Source': '0.0_Life 网站「联系我们」', '类型 Topic': t(`contact.topic.${f.topic}`),
           '姓名 Name': row.name, '邮箱 Email': row.email, '留言 Message': row.message,
         }),
       }).then((r) => { if (!r.ok) throw new Error(r.status) }))
