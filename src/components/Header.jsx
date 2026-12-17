@@ -86,7 +86,7 @@ export default function Header() {
     <header className="border-b border-line bg-bg/95 backdrop-blur sticky top-0 z-40">
       <div className="max-w-[1720px] mx-auto px-4 sm:px-8 lg:px-12 xl:px-24 h-[76px] sm:h-[100px] flex items-center gap-4 sm:gap-8">
         <button className="min-h-11 min-w-11 grid place-items-center -ml-2" aria-label="Menu" onClick={() => setDrawer(true)}><MenuIcon width={22} height={22} /></button>
-        <Link to="/" className="font-serif text-[22px] sm:text-[28px] font-medium tracking-[-0.01em] whitespace-nowrap">0.0_Life</Link>
+        <Link to="/" className="font-serif text-[22px] sm:text-[28px] font-medium tracking-[-0.01em] whitespace-nowrap">0.0_Cook</Link>
         <div className="ml-auto flex items-center gap-1 sm:gap-4">
           <LangMenu />
           <AccountMenu />

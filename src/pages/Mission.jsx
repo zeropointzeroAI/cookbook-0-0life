@@ -5,7 +5,7 @@ import ContactForm from '../components/ContactForm.jsx'
 // Our Mission：使命、三条原则、「0糖0添加」的标准，最下面是「联系我们」
 export default function Mission() {
   const { t } = useI18n()
-  useEffect(() => { document.title = `${t('mission.nav')} · 0.0_Life` }, [t])
+  useEffect(() => { document.title = `${t('mission.nav')} · 0.0_Cook` }, [t])
 
   const pillars = [1, 2, 3]
   const img = `${import.meta.env.BASE_URL}img/mission-kv.jpg`
