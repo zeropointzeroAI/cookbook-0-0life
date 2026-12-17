@@ -40,7 +40,7 @@ function Soon({ title }) {
 
 function ScrollTop() {
   const { pathname } = useLocation()
-  useEffect(() => { window.scrollTo(0, 0); document.title = '0.0_Cook · 0.0LIFE' }, [pathname])
+  useEffect(() => { window.scrollTo(0, 0); document.title = '0.0_Life' }, [pathname])
   return null
 }
 

@@ -12,7 +12,7 @@ export default function ProductDetail() {
   const { t, pick } = useI18n()
   const item = useAsync(() => getItem(id), [id])
   const recipes = useAsync(() => getRecipesUsing(id), [id])
-  useEffect(() => { if (item.data) document.title = `${pick(item.data.title)} · 0.0_Cook` }, [item.data, pick])
+  useEffect(() => { if (item.data) document.title = `${pick(item.data.title)} · 0.0_Life` }, [item.data, pick])
 
   if (item.loading) return <main className="max-w-6xl mx-auto px-4 py-16 text-muted">{t('common.loading')}</main>
   if (!item.data) return <main className="max-w-6xl mx-auto px-4 py-16"><p className="card p-6">{t('product.notFound')}</p></main>

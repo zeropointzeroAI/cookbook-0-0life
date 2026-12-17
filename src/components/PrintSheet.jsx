@@ -26,7 +26,7 @@ const PrintSheet = forwardRef(function PrintSheet({ item, recipe, lines, steps, 
     <div ref={ref} className="print-sheet" lang={lang}>
       <div className="ps-page1">
         <div data-block className="ps-head">
-          <p className="ps-brand">0.0_Cook · 零点生活</p>
+          <p className="ps-brand">0.0_Life · 零点生活</p>
           <h1>{title}{titleSub && <> | {titleSub}</>}</h1>
           {meta && <p className="ps-meta">{meta}</p>}
           {item.cover_url && <img src={imgUrl(item.cover_url)} alt="" crossOrigin="anonymous" />}

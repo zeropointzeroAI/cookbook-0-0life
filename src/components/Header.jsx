@@ -75,18 +75,18 @@ export default function Header() {
   useEffect(() => setDrawer(false), [loc.pathname])
   const links = [
     { to: '/', label: t('nav.home') },
+    { to: '/mission', label: t('mission.nav') },
     { to: '/recipes', label: t('nav.recipes') },
     { to: '/products', label: t('nav.products') },
     { to: '/rankings', label: t('nav.rankings') },
     { to: '/shelf', label: t('nav.shelf') },
-    { to: '/mission', label: t('mission.nav') },
     ...(isAdmin ? [{ to: '/admin', label: t('nav.admin') }] : []),
   ]
   return (
     <header className="border-b border-line bg-bg/95 backdrop-blur sticky top-0 z-40">
       <div className="max-w-[1720px] mx-auto px-4 sm:px-8 lg:px-24 h-[76px] sm:h-[100px] flex items-center gap-4 sm:gap-8">
         <button className="min-h-11 min-w-11 grid place-items-center -ml-2" aria-label="Menu" onClick={() => setDrawer(true)}><MenuIcon width={22} height={22} /></button>
-        <Link to="/" className="font-serif text-[22px] sm:text-[28px] font-medium tracking-[-0.01em] whitespace-nowrap">0.0_Cook</Link>
+        <Link to="/" className="font-serif text-[22px] sm:text-[28px] font-medium tracking-[-0.01em] whitespace-nowrap">0.0_Life</Link>
         <div className="ml-auto flex items-center gap-1 sm:gap-4">
           <LangMenu />
           <AccountMenu />
@@ -98,7 +98,7 @@ export default function Header() {
           <div className="absolute inset-0 bg-ink/30" onClick={() => setDrawer(false)} />
           <nav className="absolute left-0 top-0 bottom-0 w-[min(320px,85vw)] bg-bg p-6 flex flex-col gap-1 shadow-xl">
             <div className="flex items-center justify-between mb-6">
-              <span className="font-serif text-2xl">0.0_Cook</span>
+              <span className="font-serif text-2xl">0.0_Life</span>
               <button className="min-h-11 min-w-11 grid place-items-center" aria-label="Close" onClick={() => setDrawer(false)}><CloseIcon /></button>
             </div>
             {links.map((l) => (
