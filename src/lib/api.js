@@ -26,10 +26,11 @@ async function run(q) {
   return data
 }
 
-export async function listItems({ type, featured, category, limit = 60 } = {}) {
+export async function listItems({ type, featured, category, limit = 60, drafts = false } = {}) {
   if (!supabase) return []
   let q = supabase.from('items').select(CARD)
-    .eq('status', 'published').order('featured', { ascending: false }).order('published_at', { ascending: false }).limit(limit)
+  if (!drafts) q = q.eq('status', 'published')
+  q = q.order('featured', { ascending: false }).order('published_at', { ascending: false, nullsFirst: true }).order('created_at', { ascending: false }).limit(limit)
   if (type) q = q.eq('type', type)
   if (featured) q = q.eq('featured', true)
   const rows = (await run(q)).map(normalize)
@@ -159,4 +160,14 @@ export async function getRecipesUsingNames(names) {
   const ids = rows.map((r) => (typeof r === 'string' ? r : r.recipes_using_names)).filter(Boolean)
   if (!ids.length) return []
   return (await run(supabase.from('items').select(CARD).in('id', ids).eq('status', 'published'))).map(normalize)
+}
+
+// 管理员：改状态 / 精选 / 删除
+export async function updateItem(id, patch) {
+  const { error } = await supabase.from('items').update(patch).eq('id', id)
+  if (error) throw error
+}
+export async function deleteItem(id) {
+  const { error } = await supabase.from('items').delete().eq('id', id)
+  if (error) throw error
 }

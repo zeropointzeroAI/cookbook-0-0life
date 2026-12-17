@@ -115,10 +115,15 @@ export function ItemCard({ item }) {
 }
 
 // 瀑布流：CSS 多列布局，卡片高低不一自然错落
-export function Masonry({ items, cols = 'columns-2 lg:columns-3' }) {
+export function Masonry({ items, cols = 'columns-2 lg:columns-3', top }) {
   return (
     <div className={`${cols} gap-3 sm:gap-6 [&>*]:mb-3 sm:[&>*]:mb-6 [&>*]:break-inside-avoid`}>
-      {items.map((it) => <div key={it.id}><ItemCard item={it} /></div>)}
+      {items.map((it) => (
+        <div key={it.id} className={top && it.status !== 'published' ? 'opacity-70' : ''}>
+          {top?.(it)}
+          <ItemCard item={it} />
+        </div>
+      ))}
     </div>
   )
 }
