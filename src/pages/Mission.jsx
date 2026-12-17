@@ -40,7 +40,8 @@ export default function Mission() {
 
       {/* 「0糖0添加」的标准 */}
       <section className="mt-12 card p-6 sm:p-8 max-w-4xl">
-        <h2 className="font-serif text-[24px] sm:text-[28px] leading-tight">{t('mission.ruleTitle')}</h2>
+        {/* 「 这个全角括号左边自带空白，往左挪半个字，让它和下面的文字左对齐 */}
+        <h2 className="font-serif text-[24px] sm:text-[28px] leading-tight" style={t('mission.ruleTitle').startsWith('「') ? { marginLeft: '-0.5em' } : undefined}>{t('mission.ruleTitle')}</h2>
         <div className="mt-3 grid gap-3 text-[17px] leading-relaxed text-muted">
           {[1, 2, 3].map((n) => <p key={n}><b className="font-semibold text-ink">{t(`mission.r${n}k`)}</b>{t('mission.sep')}{t(`mission.r${n}`)}</p>)}
         </div>
