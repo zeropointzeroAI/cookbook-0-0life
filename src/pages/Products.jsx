@@ -51,7 +51,7 @@ export default function Products() {
   if (sort === 'saves') all.sort((a, b) => b.saves - a.saves || time(b) - time(a))
   if (sort === 'price') all.sort((a, b) => price(a) - price(b) || time(b) - time(a))
   const tabs = [['new', t('hub.sortNew')], ['saves', t('hub.sortSaves')], ['price', t('hub.sortPrice')]]
-  const ranks = (rankings.data ?? []).filter((r) => r.items.length)
+  const ranks = (rankings.data ?? []).filter((r) => r.items.length || r.topics?.length)
 
   return (
     <main className="max-w-[1720px] mx-auto px-4 sm:px-8 lg:px-12 xl:px-24 py-10 sm:py-16">
@@ -65,7 +65,7 @@ export default function Products() {
               <li key={r.id} className="border-b border-line">
                 <Link to={`/products/top/${r.id}`} className="flex items-baseline justify-between gap-3 py-3 hover:text-primary">
                   <span className="text-[16px] sm:text-[17px]">{listLabel(r.title, lang, pick)}</span>
-                  <span className="text-sm text-muted whitespace-nowrap">{t('hub.count').replace('{n}', r.items.length)} →</span>
+                  <span className="text-sm text-muted whitespace-nowrap">{t('hub.count').replace('{n}', r.items.length + (r.topics?.length ?? 0))} →</span>
                 </Link>
               </li>
             ))}
