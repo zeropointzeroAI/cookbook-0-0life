@@ -5,7 +5,7 @@ update public.recipe_details set
     replace(replace(replace(replace(replace(replace(replace(replace(replace(ingredients::text,
       'sugar-free sweetener', 'allulose'), 'sugar-free syrup', 'allulose syrup'), 'sweetener', 'allulose'),
       '无糖代糖', '阿洛酮糖'), '代糖', '阿洛酮糖'), '无糖糖浆', '阿洛酮糖浆'),
-      '무설탕 감미료', '알룰로스'), '감미료', '알룰로스'), '무설탕 시럽', '알룰로스 시럽'))
+      '무설탕 감미료', '알룰로스'), '감미료', '알룰로스'), '무설탕 시럽', '알룰로스 시럽')
   )::jsonb,
   steps = (
     replace(replace(replace(replace(replace(replace(replace(replace(replace(steps::text,
