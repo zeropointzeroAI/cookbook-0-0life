@@ -12,6 +12,7 @@ import RecipeEditor from './pages/RecipeEditor.jsx'
 import Mission from './pages/Mission.jsx'
 import RecipeDetail from './pages/RecipeDetail.jsx'
 import ProductDetail from './pages/ProductDetail.jsx'
+import ProductEditor from './pages/ProductEditor.jsx'
 import IngredientPage from './pages/IngredientPage.jsx'
 import Shelf from './pages/Shelf.jsx'
 import Rankings from './pages/Rankings.jsx'
@@ -60,6 +61,7 @@ function Shell() {
         <Route path="/recipes/:id/edit" element={<RecipeEditor />} />
         <Route path="/recipes/:id" element={<RecipeDetail />} />
         <Route path="/products" element={<Browse type="product" />} />
+        <Route path="/products/:id/edit" element={<ProductEditor />} />
         <Route path="/products/:id" element={<ProductDetail />} />
         <Route path="/ingredients/:id" element={<IngredientPage />} />
         <Route path="/shelf" element={<Shelf />} />
