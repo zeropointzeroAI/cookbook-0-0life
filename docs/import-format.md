@@ -7,7 +7,7 @@
 - 三种语言都填：zh（简体）、en、ko。
 - 步骤里提到食材时，把用量写在食材前面，例如「把 20 g 干海带放进 500 ml 清水里泡 10 分钟」，三种语言都一样。
 - 英文标题每个单词首字母大写（Title Case），连字符后的词也大写，例如 "Mom's Beef Seaweed Soup (Miyeok-Guk)"。
-- 糖、糖浆、蜂蜜、枫糖浆一律换成「无糖代糖 / 无糖糖浆」，并在名称里注明代替了什么。
+- 糖、糖浆、蜂蜜、枫糖浆一律换成「阿洛酮糖 / 阿洛酮糖浆」（en: allulose / allulose syrup，ko: 알룰로스 / 알룰로스 시럽），并在名称里注明代替了什么。
 - 酱油写「酿造酱油（配料只有大豆、小麦、盐、水）」。
 - 用量尽量换成 g / ml，括号里保留原书写法，例如「16 g（1 大匙）」。
 - categories 用分类 slug：chinese, korean, mexican, western, italian, snack, kid-diy, no-sugar。
