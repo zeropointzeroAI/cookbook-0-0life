@@ -6,6 +6,7 @@ import { useAsync } from '../lib/useAsync.js'
 import { listComments, addComment, deleteComment, setLike, uploadImage, listItems, imgUrl } from '../lib/api.js'
 import { ItemCard, ProductCard } from './Cards.jsx'
 import { TrashIcon } from './Icons.jsx'
+import { platformOf, DISCLOSURE_KO } from '../lib/ingredients.js'
 
 // 标签：显示成 #早餐 #素食，点了去全部菜谱按标签筛选
 export function TagChips({ tags, className = '' }) {
@@ -42,6 +43,11 @@ export function RelatedProducts({ products }) {
       <H2>{t('rx.products')}</H2>
       <div className="mt-6 flex gap-4 overflow-x-auto pb-3 -mx-1 px-1 snap-x">
         {list.map((p) => <div key={p.id} className="shrink-0 w-[46%] sm:w-[260px] snap-start"><ProductCard item={p} /></div>)}
+      </div>
+      {/* 联盟链接说明（Coupang Partners 等要求放在链接附近） */}
+      <div className="mt-2 text-[13px] text-muted grid gap-1">
+        <p>{t('product.affiliate')}</p>
+        {[...new Set(list.map((p) => platformOf(p.product?.affiliate_url || p.affiliate_url || '')).filter(Boolean))].map((pf) => <p key={pf} lang="ko">{DISCLOSURE_KO[pf] || DISCLOSURE_KO.other}</p>)}
       </div>
     </section>
   )
