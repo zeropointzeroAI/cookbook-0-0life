@@ -56,12 +56,16 @@ export default function Browse({ type }) {
 
   const all = items.data ?? []
   const used = (cats.data ?? []).filter((c) => all.some((i) => i.categories.some((x) => x.id === c.id)))
-  const shown = active === '__draft' ? all.filter((i) => i.status !== 'published')
+  const tagSlug = params.get('tag') || ''
+  const usedTags = [...new Map(all.flatMap((i) => i.tags || []).map((g) => [g.id, g])).values()].sort((a, b) => a.position - b.position)
+  const byCat = active === '__draft' ? all.filter((i) => i.status !== 'published')
     : active ? all.filter((i) => i.categories.some((c) => c.slug === active)) : all
+  const shown = tagSlug ? byCat.filter((i) => (i.tags || []).some((g) => g.slug === tagSlug)) : byCat
+  const setTag = (slug) => { const n = new URLSearchParams(params); slug && slug !== tagSlug ? n.set('tag', slug) : n.delete('tag'); setParams(n) }
   const drafts = all.filter((i) => i.status !== 'published').length
 
   const chip = (slug, label) => (
-    <button key={slug || 'all'} onClick={() => setParams(slug ? { [key]: slug } : {})} aria-pressed={active === slug}
+    <button key={slug || 'all'} onClick={() => { const n = new URLSearchParams(params); slug ? n.set(key, slug) : n.delete(key); setParams(n) }} aria-pressed={active === slug}
       className={`min-h-11 px-4 rounded-full border text-[15px] whitespace-nowrap ${active === slug ? 'bg-ink text-white border-ink' : 'border-line bg-card hover:bg-white'}`}>
       {label}
     </button>
@@ -94,6 +98,14 @@ export default function Browse({ type }) {
         {admin && drafts > 0 && chip('__draft', `${t('ra.hidden')} (${drafts})`)}
         {used.map((c) => chip(c.slug, pick(c.name)))}
       </div>
+      {usedTags.length > 0 && (
+        <div className="mt-3 flex gap-2 overflow-x-auto pb-2 -mx-1 px-1">
+          {usedTags.map((g) => (
+            <button key={g.id} type="button" onClick={() => setTag(g.slug)} aria-pressed={tagSlug === g.slug}
+              className={`min-h-9 px-3 rounded-full text-[14px] whitespace-nowrap ${tagSlug === g.slug ? 'bg-primary text-white' : 'bg-primary/10 text-primary hover:bg-primary/20'}`}>#{pick(g.name)}</button>
+          ))}
+        </div>
+      )}
       <div className="mt-8">
         {items.loading && !items.data ? <p className="text-muted">{t('common.loading')}</p>
           : items.error ? <p className="text-primary">{t('common.error')}{items.error.message}</p>

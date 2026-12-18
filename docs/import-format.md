@@ -10,7 +10,8 @@
 - 酱油写「酿造酱油（配料只有大豆、小麦、盐、水）」。
 - 用量尽量换成 g / ml，括号里保留原书写法，例如「16 g（1 大匙）」。
 - categories 用分类 slug：chinese, korean, mexican, western, italian, snack, kid-diy, no-sugar。
-- 符合「0糖0添加」（无添加糖、无人工添加剂）就加上 no-sugar。
+- tags 用标签 slug：用餐场景 breakfast / main / snack / drink（选一个）；饮食 no-sugar, vegetarian, vegan, egg-free, dairy-free, gluten-free, nut-free；其他 high-protein, make-ahead。
+- 符合「0糖0添加」（无添加糖、无人工添加剂）就在 tags 里加 no-sugar。无麸质要确认酱油、燕麦等都无麸质才加。
 
 ## 格式
 ```json
@@ -21,7 +22,8 @@
   "difficulty": "easy",            // easy | medium | hard
   "servings": 1,
   "cuisine": "western",
-  "categories": ["western", "no-sugar"],
+  "categories": ["western"],
+  "tags": ["breakfast", "vegetarian", "egg-free", "no-sugar"],
   "ingredients": [
     {"group": {"zh": "用料", "en": "Ingredients", "ko": "재료"}},
     {"amount": "300", "unit": "ml", "name": {"zh": "无糖杏仁奶", "en": "unsweetened almond milk", "ko": "무가당 아몬드 우유"}}

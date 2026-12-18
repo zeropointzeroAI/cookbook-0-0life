@@ -28,6 +28,7 @@ export function parsePasted(text) {
     servings: d.servings ?? '', cuisine: d.cuisine ?? '',
     categories: Array.isArray(d.categories) ? d.categories : [],
     cover: typeof d.cover === 'string' ? d.cover : '',
+    tags: Array.isArray(d.tags) ? d.tags.map((x) => String(x).toLowerCase()) : [],
     ingredients: ings, steps,
   }
 }
@@ -53,7 +54,7 @@ export async function importFromUrl(url) {
     lang, source: data.source,
     title: one(data.title), summary: one(data.summary),
     minutes: data.minutes ?? '', difficulty: 'easy', servings: data.servings ?? '', cuisine: data.cuisine ?? '',
-    categories: [], cover: '', image: data.image,
+    categories: [], cover: '', image: data.image, category: data.category ?? null,
     ingredients, steps: (data.steps || []).map((s) => ({ text: one(s) })),
   }
 }

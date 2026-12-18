@@ -3,7 +3,8 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase.js'
 import { useAuth } from '../lib/auth.jsx'
 import { useI18n, LANGS } from '../lib/i18n.jsx'
-import { getItem, listCategories, uploadImage, imgUrl } from '../lib/api.js'
+import { getItem, listCategories, listTags, setItemTags, uploadImage, imgUrl } from '../lib/api.js'
+import { suggestDietTags, mealTagFromCategory } from '../lib/tagSuggest.js'
 import { parseLine } from '../lib/ingredients.js'
 import { parsePasted, importFromUrl, imageFile } from '../lib/recipeImport.js'
 import { parseVideo } from '../lib/video.js'
@@ -69,6 +70,8 @@ export default function RecipeEditor() {
   const [cuisine, setCuisine] = useState('')
   const [cats, setCats] = useState([])
   const [allCats, setAllCats] = useState([])
+  const [allTags, setAllTags] = useState([])
+  const [tags, setTags] = useState([]) // 选中的标签 slug
   const [ings, setIngs] = useState([newIng(), newIng(), newIng()])
   const [steps, setSteps] = useState([newStep(), newStep()])
   const [status, setStatus] = useState('draft')
@@ -91,6 +94,8 @@ export default function RecipeEditor() {
     const slugs = [...d.categories, d.cuisine].filter(Boolean).map((x) => String(x).toLowerCase())
     const ids = allCats.filter((c) => slugs.includes(c.slug)).map((c) => c.id)
     if (ids.length) setCats(ids)
+    const tagSlugs = [...(Array.isArray(d.tags) ? d.tags : []), mealTagFromCategory(d.category), slugs.includes('no-sugar') && 'no-sugar'].filter(Boolean)
+    if (tagSlugs.length) setTags((x) => [...new Set([...x, ...tagSlugs])])
     if (d.ingredients.length) setIngs(d.ingredients.map(toIngRow))
     if (d.steps.length) setSteps(d.steps.map(toStepRow))
     const first = ['zh', 'en', 'ko'].find((l) => d.title[l])
@@ -123,6 +128,7 @@ export default function RecipeEditor() {
   }
 
   useEffect(() => { listCategories('recipe').then(setAllCats).catch(() => {}) }, [])
+  useEffect(() => { listTags().then(setAllTags).catch(() => {}) }, [])
   useEffect(() => { if (!authLoading && !session) nav('/login', { replace: true }) }, [authLoading, session, nav])
 
   // 编辑：载入已有菜谱
@@ -134,7 +140,7 @@ export default function RecipeEditor() {
       setAuthorId(it.author?.id ?? null)
       setTitle(tri(it.title)); setSummary(tri(it.summary)); setCover(it.cover_url ?? ''); setMedia(Array.isArray(r.media) ? r.media : []); hasMediaCol.current = 'media' in r
       setMinutes(r.minutes ?? ''); setDifficulty(r.difficulty ?? 'easy'); setServings(r.servings ?? 2); setCuisine(r.cuisine ?? '')
-      setCats(it.categories.map((c) => c.id)); setStatus(it.status); setFeatured(!!it.featured)
+      setCats(it.categories.map((c) => c.id)); setTags((it.tags || []).map((g) => g.slug)); setStatus(it.status); setFeatured(!!it.featured)
       setIngs(Array.isArray(r.ingredients) && r.ingredients.length ? r.ingredients.map(toIngRow) : [newIng()])
       setSteps(Array.isArray(r.steps) && r.steps.length ? r.steps.map(toStepRow) : [newStep()])
       const filled = ['zh', 'en', 'ko'].find((l) => it.title?.[l])
@@ -219,6 +225,8 @@ export default function RecipeEditor() {
     setBusy('')
   }
 
+  const suggested = useMemo(() => suggestDietTags(ings.filter((x) => !x.isGroup && !x.group).map((x) => ({ name: x.name }))), [ings])
+
   async function save(nextStatus) {
     setMsg(null)
     const cleanIngs = ings.filter((x) => x.amount.trim() || Object.values(x.name).some((v) => v.trim()))
@@ -255,9 +263,13 @@ export default function RecipeEditor() {
       }
       const { error: dErr } = await supabase.from('recipe_details').upsert(details)
       if (dErr) throw dErr
+      // 「0糖0添加」现在用标签表示，分类跟着标签同步（使命页等还在用这个分类）
+      const ns = allCats.find((c) => c.slug === 'no-sugar')
+      const catIds = !ns || !allTags.length ? cats : tags.includes('no-sugar') ? [...new Set([...cats, ns.id])] : cats.filter((c) => c !== ns.id)
       await supabase.from('item_categories').delete().eq('item_id', itemId)
-      if (cats.length) {
-        const { error: cErr } = await supabase.from('item_categories').insert(cats.map((c) => ({ item_id: itemId, category_id: c })))
+      if (allTags.length) await setItemTags(itemId, allTags.filter((g) => tags.includes(g.slug)).map((g) => g.id))
+      if (catIds.length) {
+        const { error: cErr } = await supabase.from('item_categories').insert(catIds.map((c) => ({ item_id: itemId, category_id: c })))
         if (cErr) throw cErr
       }
       nav(`/recipes/${itemId}`)
@@ -421,7 +433,7 @@ export default function RecipeEditor() {
           <div className="grid gap-2">
             <span className="text-sm font-medium">{t('editor.categories')}</span>
             <div className="flex flex-wrap gap-2">
-              {allCats.map((c) => {
+              {allCats.filter((c) => !(allTags.length && c.slug === 'no-sugar')).map((c) => {
                 const on = cats.includes(c.id)
                 return (
                   <button key={c.id} type="button" onClick={() => setCats(on ? cats.filter((x) => x !== c.id) : [...cats, c.id])}
@@ -431,6 +443,7 @@ export default function RecipeEditor() {
             </div>
           </div>
         )}
+        {allTags.length > 0 && <TagPicker allTags={allTags} tags={tags} setTags={setTags} suggested={suggested} />}
       </section>
 
       {/* 食材 */}
@@ -535,5 +548,38 @@ export default function RecipeEditor() {
         </div>
       </div>
     </main>
+  )
+}
+
+// 标签选择：按「用餐场景 / 饮食 / 其他」分组；饮食标签按用料给出建议，点一下加上
+function TagPicker({ allTags, tags, setTags, suggested }) {
+  const { t, pick } = useI18n()
+  const toggle = (slug) => setTags((x) => (x.includes(slug) ? x.filter((s) => s !== slug) : [...x, slug]))
+  const todo = suggested.filter((s) => !tags.includes(s) && allTags.some((g) => g.slug === s))
+  const name = (slug) => pick(allTags.find((g) => g.slug === slug)?.name)
+  return (
+    <div className="grid gap-3">
+      <span className="text-sm font-medium">{t('tags.title')}</span>
+      {['meal', 'diet', 'other'].map((kind) => (
+        <div key={kind} className="flex flex-wrap items-center gap-2">
+          <span className="text-[13px] text-muted w-16 shrink-0">{t(`tags.${kind}`)}</span>
+          {allTags.filter((g) => g.kind === kind).map((g) => {
+            const on = tags.includes(g.slug)
+            return (
+              <button key={g.id} type="button" onClick={() => toggle(g.slug)} aria-pressed={on}
+                className={`min-h-9 px-3 rounded-full border text-sm ${on ? 'bg-primary text-white border-primary' : 'border-line bg-card'}`}>#{pick(g.name)}</button>
+            )
+          })}
+        </div>
+      ))}
+      {todo.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 rounded-lg bg-primary/5 border border-primary/30 px-3 py-2 text-sm">
+          <span>{t('tags.suggest')}</span>
+          {todo.map((s) => <button key={s} type="button" className="text-primary underline" onClick={() => toggle(s)}>#{name(s)}</button>)}
+          <button type="button" className="ml-auto btn-outline min-h-9 text-sm" onClick={() => setTags((x) => [...new Set([...x, ...todo])])}>{t('tags.addAll')}</button>
+          <span className="w-full text-[12px] text-muted">{t('tags.suggestNote')}</span>
+        </div>
+      )}
+    </div>
   )
 }

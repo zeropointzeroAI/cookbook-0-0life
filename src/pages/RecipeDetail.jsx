@@ -7,6 +7,7 @@ import { getItem, getLinkedProducts, getMyBookmark, setBookmark, getRatings, rat
 import IngredientList, { enFirst } from '../components/IngredientList.jsx'
 import PrintSheet, { printSheet, saveSheetPdf } from '../components/PrintSheet.jsx'
 import MediaGallery, { mediaSlides } from '../components/MediaGallery.jsx'
+import { TagChips, RelatedProducts, Comments, RelatedRecipes } from '../components/RecipeExtras.jsx'
 import { Byline, CategoryLabel, Meta, Price, Rating } from '../components/Cards.jsx'
 import { PrinterIcon, DownloadIcon, PencilIcon, BookmarkIcon, StarIcon, MinusIcon, PlusIcon } from '../components/Icons.jsx'
 
@@ -75,6 +76,7 @@ export default function RecipeDetail() {
   const r = item.data?.recipe
   const lines = useMemo(() => (Array.isArray(r?.ingredients) ? r.ingredients.filter(Boolean) : []), [r])
   const [servings, setServings] = useState(null)
+  const [ingProducts, setIngProducts] = useState([])
   const sheetRef = useRef(null)
   const [pdfBusy, setPdfBusy] = useState(false)
   async function savePdf() {
@@ -122,6 +124,7 @@ export default function RecipeDetail() {
             <BookmarkButton itemId={it.id} />
           </div>
           <div className="mt-6"><Meta recipe={r} /></div>
+          <TagChips tags={it.tags} className="mt-5" />
 
         </article>
 
@@ -142,7 +145,7 @@ export default function RecipeDetail() {
           {lines.length > 0 && (
             <section className="mt-8">
               {!lines[0]?.group && <h3 className="eyebrow !text-muted mb-4">{t('recipe.ingredientList')}</h3>}
-              <div><IngredientList lines={lines} factor={factor} /></div>
+              <div><IngredientList lines={lines} factor={factor} onProducts={setIngProducts} /></div>
             </section>
           )}
 
@@ -166,6 +169,11 @@ export default function RecipeDetail() {
             </ol>
           </section>
         )}
+      </div>
+      <div className="no-print">
+        <RelatedProducts products={[...ingProducts, ...prodLinks.map((l) => l.product)]} />
+        <Comments itemId={it.id} />
+        <RelatedRecipes item={it} />
       </div>
     </main>
   )
