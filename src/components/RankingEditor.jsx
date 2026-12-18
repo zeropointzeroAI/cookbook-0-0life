@@ -15,7 +15,7 @@ export default function RankingEditor() {
   const [busy, setBusy] = useState(false)
 
   const load = async () => {
-    const [r, p, c] = await Promise.all([listRankings({ all: true }), listItems({ type: 'product', limit: 500 }), listCategories('product')])
+    const [r, p, c] = await Promise.all([listRankings({ all: true }), listItems({ limit: 500 }), listCategories('product')])
     setList(r.map((x) => ({ ...x, entries: x.items.map((e) => ({ product: e.product, note: e.note ?? {} })) })))
     setProducts(p); setCats(c)
   }
@@ -112,7 +112,7 @@ export default function RankingEditor() {
               <label className="grid gap-1 text-sm max-w-xl">{t('rank.addProduct')}
                 <select className="input" value="" onChange={(e) => { const p = products.find((x) => x.id === e.target.value); if (p) patch(k, (x) => { x.entries = [...x.entries, { product: p, note: {} }]; return x }) }}>
                   <option value="">{t('rank.pick')}</option>
-                  {options.map((p) => <option key={p.id} value={p.id}>{[p.product?.brand, pick(p.title)].filter(Boolean).join(' · ')}</option>)}
+                  {options.map((p) => <option key={p.id} value={p.id}>{[p.type === 'recipe' ? t('rank.recipeTag') : p.product?.brand, pick(p.title)].filter(Boolean).join(' · ')}</option>)}
                 </select>
               </label>
             )}

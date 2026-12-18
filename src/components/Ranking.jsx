@@ -9,7 +9,7 @@ function RankTile({ entry, n }) {
   const { pick } = useI18n()
   const p = entry.product
   return (
-    <Link to={`/products/${p.id}`} className="group block min-w-0">
+    <Link to={p.type === 'recipe' ? `/recipes/${p.id}` : `/products/${p.id}`} className="group block min-w-0">
       <div className="flex justify-end pb-1.5 sm:pb-2">
         <span className="text-[14px] sm:text-[17px] leading-none tabular-nums">{n}</span>
       </div>
