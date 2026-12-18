@@ -118,6 +118,10 @@ export async function listRankings({ all = false } = {}) {
     .order('position')
   if (!all) q = q.eq('is_hidden', false)
   const rows = await run(q)
+  // 主题榜里的食材分类（0010 还没运行时为空）
+  const { data: topics } = await supabase.from('ranking_topics')
+    .select('ranking_id, rank, note, node:ranking_nodes(id, slug, name, icon, image_url, blurb)').order('rank')
+  for (const r of rows) r.topics = (topics ?? []).filter((x) => x.ranking_id === r.id && x.node)
   return rows.map((r) => ({
     ...r,
     items: (r.ranking_items ?? []).filter((x) => x.product && (all || x.product.status !== 'draft'))
