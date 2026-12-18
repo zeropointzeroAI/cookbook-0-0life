@@ -1,15 +1,17 @@
 import { useEffect } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useI18n } from '../lib/i18n.jsx'
+import { useAuth } from '../lib/auth.jsx'
 import { useAsync } from '../lib/useAsync.js'
 import { getItem, getRecipesUsing, imgUrl } from '../lib/api.js'
 import { Byline, Price, Rating, RecipeCard } from '../components/Cards.jsx'
-import { ExternalIcon } from '../components/Icons.jsx'
+import { ExternalIcon, PencilIcon } from '../components/Icons.jsx'
 import { platformOf, PLATFORM_LABEL, DISCLOSURE_KO } from '../lib/ingredients.js'
 
 export default function ProductDetail() {
   const { id } = useParams()
   const { t, pick } = useI18n()
+  const { isAdmin } = useAuth()
   const item = useAsync(() => getItem(id), [id])
   const recipes = useAsync(() => getRecipesUsing(id), [id])
   useEffect(() => { if (item.data) document.title = `${pick(item.data.title)} · 0.0_Cook` }, [item.data, pick])
@@ -23,7 +25,10 @@ export default function ProductDetail() {
   const pf = platformOf(p.affiliate_url)
   return (
     <main className="max-w-[1400px] mx-auto px-4 sm:px-8 py-10 sm:py-16">
-      <Link to="/products" className="text-muted text-lg">← {t('list.products')}</Link>
+      <div className="flex items-center justify-between gap-4">
+        <Link to="/products" className="text-muted text-lg">← {t('list.products')}</Link>
+        {isAdmin && <Link to={`/products/${it.id}/edit`} className="btn-outline min-h-11 text-sm"><PencilIcon />{t('pe.edit')}</Link>}
+      </div>
       <div className="mt-8 grid lg:grid-cols-2 gap-10 lg:gap-16 items-start">
         <div className="card overflow-hidden bg-white">
           {it.cover_url
