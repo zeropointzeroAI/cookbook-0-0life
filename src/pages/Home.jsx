@@ -60,7 +60,7 @@ export default function Home() {
         <section className={`${wrap} mt-20 sm:mt-28`}>
           <div className="flex items-end justify-between gap-4">
             <h2 className="font-serif text-[40px] sm:text-[52px] leading-none tracking-[-0.01em]">{t('rank.title')}</h2>
-            <Link to="/rankings" className="text-primary text-lg whitespace-nowrap">{t('rank.all')}</Link>
+            <Link to="/products" className="text-primary text-lg whitespace-nowrap">{t('rank.all')}</Link>
           </div>
           <div className="mt-10 grid grid-cols-[minmax(0,1fr)] gap-14">{rankings.data.map((r) => <RankingRow key={r.id} ranking={r} />)}</div>
         </section>

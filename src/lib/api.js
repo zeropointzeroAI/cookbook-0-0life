@@ -209,3 +209,40 @@ export async function setLike(commentId, on) {
     : await supabase.from('comment_likes').delete().eq('comment_id', commentId).eq('user_id', (await supabase.auth.getUser()).data.user?.id)
   if (error) throw error
 }
+
+// ---------- 产品页（排行榜并入） ----------
+// 三个大泡泡：食物 / 用品 / 美妆
+export async function listDomains() {
+  return run(supabase.from('ranking_nodes').select('id, domain, slug, name, icon, soon').is('parent_id', null).order('position'))
+}
+
+// 每个产品被收藏了几次（Map: id → 次数）
+export async function getBookmarkCounts(ids) {
+  const map = new Map()
+  if (!supabase || !ids.length) return map
+  const { data, error } = await supabase.rpc('bookmark_counts', { _ids: ids })
+  if (error) return map   // 还没运行 0009 时，按 0 处理
+  for (const r of data ?? []) map.set(r.item_id, r.n)
+  return map
+}
+
+// 管理员：改分类的照片 / 简介
+export async function updateRankNode(id, patch) {
+  return run(supabase.from('ranking_nodes').update(patch).eq('id', id))
+}
+
+// 管理员：保存一个食材的商品排行（顺序 = 名次）
+export async function saveIngredientRanking(ingredientId, productIds) {
+  const { error: e1 } = await supabase.from('ingredient_products').delete().eq('ingredient_id', ingredientId).not('product_id', 'in', `(${productIds.length ? productIds.join(',') : '00000000-0000-0000-0000-000000000000'})`)
+  if (e1) throw e1
+  if (!productIds.length) return
+  const rows = productIds.map((product_id, position) => ({ ingredient_id: ingredientId, product_id, position }))
+  const { error } = await supabase.from('ingredient_products').upsert(rows, { onConflict: 'ingredient_id,product_id' })
+  if (error) throw error
+}
+
+// 食材 → 排行榜里对应的分类（食材页统一用分类页的排版）
+export async function getNodeSlugForIngredient(id) {
+  const rows = await run(supabase.from('ranking_nodes').select('slug').eq('ingredient_id', id).limit(1))
+  return rows[0]?.slug ?? null
+}
