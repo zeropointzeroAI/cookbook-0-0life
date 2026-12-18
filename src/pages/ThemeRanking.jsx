@@ -4,6 +4,7 @@ import { useAsync } from '../lib/useAsync.js'
 import { listRankings, imgUrl } from '../lib/api.js'
 import { spriteURL } from '../lib/sprites.js'
 import { RankingRow } from '../components/Ranking.jsx'
+import { RecipeCard } from '../components/Cards.jsx'
 
 // 主题榜里的一个食材：名次 + 圆形照片 + 名字 + 推荐理由，点进去是食材页
 function TopicRow({ t, n }) {
@@ -35,6 +36,8 @@ export default function ThemeRanking() {
   const { t, pick } = useI18n()
   const d = useAsync(() => listRankings(), [])
   const r = (d.data ?? []).find((x) => x.id === id)
+  const recipes = (r?.items ?? []).filter((x) => x.product.type === 'recipe')
+  const products = (r?.items ?? []).filter((x) => x.product.type !== 'recipe')
   return (
     <main className="max-w-5xl mx-auto px-4 sm:px-8 lg:px-12 py-8 sm:py-14">
       <Link to="/products" className="text-muted text-lg hover:text-ink">← {t('list.products')}</Link>
@@ -52,7 +55,23 @@ export default function ThemeRanking() {
                 </ol>
               </>
             )}
-            {r.items.length > 0 && <div className="mt-10"><RankingRow ranking={{ ...r, max_items: 20 }} /></div>}
+            {!r.topics?.length && recipes.length > 0 && (
+              <>
+                <h1 className="font-serif text-[36px] sm:text-[52px] leading-[1.05] mt-8">{pick(r.title)}</h1>
+                {pick(r.blurb) && <p className="mt-4 text-[17px] text-muted max-w-3xl">{pick(r.blurb)}</p>}
+              </>
+            )}
+            {recipes.length > 0 && (
+              <ol className="mt-8 grid grid-cols-2 lg:grid-cols-3 gap-x-5 gap-y-8">
+                {recipes.map((x, k) => (
+                  <li key={x.product.id} className="relative">
+                    <span className="absolute -top-3 -left-2 z-10 min-w-9 h-9 px-2 rounded-full bg-primary text-white grid place-items-center font-medium tabular-nums">{k + 1}</span>
+                    <RecipeCard item={x.product} />
+                  </li>
+                ))}
+              </ol>
+            )}
+            {products.length > 0 && <div className="mt-10"><RankingRow ranking={{ ...r, items: products, max_items: 20 }} /></div>}
           </>
         )}
     </main>
