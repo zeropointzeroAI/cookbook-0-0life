@@ -116,7 +116,7 @@ function Name({ parts, onPick }) {
 }
 
 // 食材清单：份量一列、名称一列（只有食材词有下划线）、右侧购买按钮
-export default function IngredientList({ lines, factor }) {
+export default function IngredientList({ lines, factor, onProducts }) {
   const { t, lang } = useI18n()
   const idx = useAsync(() => loadIngredientIndex(), [])
   // 小组标题（如「用料」「腌肉料」）和普通食材行分开：rows 只放食材行
@@ -146,6 +146,8 @@ export default function IngredientList({ lines, factor }) {
     return best?.product?.product?.affiliate_url ? { url: best.product.product.affiliate_url, product: best.product, packageGrams: best.package_grams } : null
   }
   const buys = rows.map((_, k) => buyFor(k))
+  const buyKey = buys.map((b) => b?.product?.id || '').join(',')
+  useEffect(() => { onProducts?.(buys.map((b) => b?.product).filter(Boolean)) }, [buyKey]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // 成本：这道菜实际用掉的钱（按用量占整包比例）+ 第一次要买齐的钱
   const money = (v) => new Intl.NumberFormat(lang === 'zh' ? 'zh-CN' : lang, { style: 'currency', currency: 'KRW', maximumFractionDigits: 0 }).format(Math.round(v))

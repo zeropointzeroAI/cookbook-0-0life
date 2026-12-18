@@ -3,7 +3,8 @@ import { supabase } from './supabase.js'
 // 列表卡片需要的字段
 const BASE = `id, type, status, title, summary, cover_url, featured, byline, published_at, created_at,
   author:profiles!items_author_id_fkey(id, display_name, avatar_url),
-  item_categories(category:categories(id, type, slug, name))`
+  item_categories(category:categories(id, type, slug, name)),
+  item_tags(tag:tags(id, slug, kind, name, position))`
 const CARD = `${BASE},
   recipe_details(minutes, difficulty, servings, cuisine),
   product_details(price, currency, brand, rating, platform, affiliate_url, specs)`
@@ -17,6 +18,7 @@ export function normalize(row) {
     recipe: one(row.recipe_details),
     product: one(row.product_details),
     categories: (row.item_categories ?? []).map((c) => c.category).filter(Boolean),
+    tags: (row.item_tags ?? []).map((x) => x.tag).filter(Boolean).sort((a, b) => a.position - b.position),
   }
 }
 
@@ -169,5 +171,41 @@ export async function updateItem(id, patch) {
 }
 export async function deleteItem(id) {
   const { error } = await supabase.from('items').delete().eq('id', id)
+  if (error) throw error
+}
+
+// —— 标签 ——
+export async function listTags() {
+  return run(supabase.from('tags').select('id, slug, kind, name, position').order('position'))
+}
+export async function setItemTags(itemId, tagIds) {
+  const { error: e1 } = await supabase.from('item_tags').delete().eq('item_id', itemId)
+  if (e1) throw e1
+  if (tagIds.length) {
+    const { error: e2 } = await supabase.from('item_tags').insert(tagIds.map((tag_id) => ({ item_id: itemId, tag_id })))
+    if (e2) throw e2
+  }
+}
+
+// —— 评论（点赞多的在前，同样多时新的在前）——
+export async function listComments(itemId) {
+  const rows = await run(supabase.from('comments')
+    .select('id, body, images, created_at, user:profiles!comments_user_id_fkey(id, display_name, avatar_url), comment_likes(user_id)')
+    .eq('item_id', itemId).order('created_at', { ascending: false }).limit(300))
+  return rows.map((c) => ({ ...c, likes: c.comment_likes?.length ?? 0, likedBy: new Set((c.comment_likes ?? []).map((l) => l.user_id)) }))
+    .sort((a, b) => b.likes - a.likes || new Date(b.created_at) - new Date(a.created_at))
+}
+export async function addComment(itemId, body, images) {
+  const { error } = await supabase.from('comments').insert({ item_id: itemId, body, images })
+  if (error) throw error
+}
+export async function deleteComment(id) {
+  const { error } = await supabase.from('comments').delete().eq('id', id)
+  if (error) throw error
+}
+export async function setLike(commentId, on) {
+  const { error } = on
+    ? await supabase.from('comment_likes').insert({ comment_id: commentId })
+    : await supabase.from('comment_likes').delete().eq('comment_id', commentId).eq('user_id', (await supabase.auth.getUser()).data.user?.id)
   if (error) throw error
 }

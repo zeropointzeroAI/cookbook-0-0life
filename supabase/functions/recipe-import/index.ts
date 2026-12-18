@@ -130,6 +130,7 @@ Deno.serve(async (req) => {
     const servings = Number(String(yieldRaw ?? '').match(/\d+/)?.[0]) || null
     const cuisineRaw = Array.isArray(recipe.recipeCuisine) ? recipe.recipeCuisine[0] : recipe.recipeCuisine
     const img = imageOf(recipe.image)
+    const catRaw = [recipe.recipeCategory, recipe.keywords].flat().filter(Boolean).join(', ')
 
     return json({
       source: target.href,
@@ -137,6 +138,7 @@ Deno.serve(async (req) => {
       title, summary, ingredients, steps, servings,
       minutes: minutesOf(recipe.totalTime) ?? ((minutesOf(recipe.prepTime) ?? 0) + (minutesOf(recipe.cookTime) ?? 0) || null),
       cuisine: cuisineRaw ? decode(String(cuisineRaw)).toLowerCase() : null,
+      category: catRaw ? decode(catRaw).slice(0, 200) : null,
       image: img ? await fetchImage(img, target) : null,
     })
   } catch (e) {
