@@ -62,24 +62,12 @@ export default function Products() {
           <h2 className="font-serif text-center text-[32px] sm:text-[48px] leading-none">{t('rank.title')}</h2>
           <p className="mt-3 text-center italic text-muted text-[15px]">{t('hub.rankSub')}</p>
           <div className="mt-6 grid sm:grid-cols-2 lg:grid-cols-3 border-t border-l border-line">
-            {ranks.map((r) => {
-              const rows = r.topics?.length
-                ? r.topics.map((x) => ({ key: x.node.id, to: `/products/c/${x.node.slug}`, label: pick(x.node.name) }))
-                : r.items.map((x) => ({ key: x.product.id, to: `/products/${x.product.id}`, label: pick(x.product.title) }))
-              return (
-                <div key={r.id} className="border-r border-b border-line px-5 sm:px-6 pt-5 pb-6">
-                  <Link to={`/products/top/${r.id}`} className="block font-medium text-[16px] sm:text-[17px] leading-snug hover:text-primary">{pick(r.title)} →</Link>
-                  <ol className="mt-3 text-[15px] leading-[1.9]">
-                    {rows.map((x, k) => (
-                      <li key={x.key} className="flex gap-2 min-w-0">
-                        <span className="w-5 shrink-0 text-right text-muted tabular-nums">{k + 1}</span>
-                        <Link to={x.to} className="truncate hover:text-primary">{x.label}</Link>
-                      </li>
-                    ))}
-                  </ol>
-                </div>
-              )
-            })}
+            {ranks.map((r) => (
+              <Link key={r.id} to={`/products/top/${r.id}`} className="border-r border-b border-line px-5 sm:px-6 py-5 flex items-baseline justify-between gap-3 hover:bg-card hover:text-primary">
+                <span className="font-medium text-[16px] sm:text-[17px] leading-snug">{pick(r.title)}</span>
+                <span className="text-muted">→</span>
+              </Link>
+            ))}
           </div>
         </section>
       )}
