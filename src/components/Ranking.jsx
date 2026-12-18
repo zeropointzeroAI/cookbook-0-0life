@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { useI18n } from '../lib/i18n.jsx'
 import { imgUrl } from '../lib/api.js'
+import { spriteURL } from '../lib/sprites.js'
 import { Price } from './Cards.jsx'
 
 // 排行榜的一格：图片右上方只写数字 1 ~ 8
@@ -43,6 +44,34 @@ export function RankingRow({ ranking }) {
       <div className="mt-5 grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-8 gap-x-3 gap-y-6 sm:gap-4">
         {items.map((e, k) => <RankTile key={e.product.id} entry={e} n={k + 1} />)}
       </div>
+    </section>
+  )
+}
+
+// 首页：最新的一个主题榜，食材用圆形照片一排展示（电脑一行 10 个，手机左右滑）
+export function TopicStrip({ ranking }) {
+  const { pick } = useI18n()
+  return (
+    <section className="min-w-0">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 pb-4 border-b border-line">
+        <Link to={`/products/top/${ranking.id}`} className="font-serif text-[30px] sm:text-[38px] leading-none hover:text-primary">{pick(ranking.title)}</Link>
+        {pick(ranking.blurb) && <p className="w-full text-muted mt-1">{pick(ranking.blurb)}</p>}
+      </div>
+      <ol className="mt-6 flex gap-4 sm:gap-5 overflow-x-auto pb-2 lg:grid lg:grid-cols-10 lg:overflow-visible">
+        {ranking.topics.slice(0, 10).map((t, k) => (
+          <li key={t.node.id} className="shrink-0 w-24 sm:w-28 lg:w-auto">
+            <Link to={`/products/c/${t.node.slug}`} className="group block text-center">
+              <span className="relative block aspect-square rounded-full overflow-hidden bg-[#F3F2EF] border border-line">
+                {t.node.image_url
+                  ? <img src={imgUrl(t.node.image_url)} alt="" loading="lazy" className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.06]" />
+                  : <img src={spriteURL((t.node.icon || '').split(',')[0])} alt="" className="absolute inset-0 m-auto w-1/2 h-1/2" style={{ imageRendering: 'pixelated' }} />}
+              </span>
+              <span className="mt-2 block text-[13px] text-muted tabular-nums">{k + 1}</span>
+              <span className="block text-[14px] sm:text-[15px] leading-snug group-hover:text-primary">{pick(t.node.name)}</span>
+            </Link>
+          </li>
+        ))}
+      </ol>
     </section>
   )
 }

@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom'
 import { useI18n } from '../lib/i18n.jsx'
 import { useAsync } from '../lib/useAsync.js'
 import { listHeroSlides, listItems, getSetting, listRankings } from '../lib/api.js'
-import { RankingRow } from '../components/Ranking.jsx'
+import { RankingRow, TopicStrip } from '../components/Ranking.jsx'
 import { isConfigured } from '../config.js'
 import HeroCarousel from '../components/HeroCarousel.jsx'
 import { ProductCard, Masonry } from '../components/Cards.jsx'
@@ -28,6 +28,9 @@ export default function Home() {
   const recipes = useAsync(() => (isConfigured ? listItems({ type: 'recipe' }) : Promise.resolve([])), [])
   const products = useAsync(() => (isConfigured ? listItems({ type: 'product' }) : Promise.resolve([])), [])
   const rankings = useAsync(() => (isConfigured ? listRankings() : Promise.resolve([])), [])
+  // 首页只放最新添加的一个榜单（有内容的）
+  const latestRanking = [...(rankings.data ?? [])].filter((r) => r.items.length || r.topics?.length)
+    .sort((a, b) => new Date(b.created_at) - new Date(a.created_at) || b.position - a.position)[0]
   const lists = useAsync(() => (isConfigured ? getSetting('product_lists') : Promise.resolve(null)), [])
 
   const allRecipes = recipes.data ?? []
@@ -56,13 +59,13 @@ export default function Home() {
         </section>
       )}
 
-      {(rankings.data ?? []).some((r) => r.items.length) && (
+      {latestRanking && (
         <section className={`${wrap} mt-20 sm:mt-28`}>
           <div className="flex items-end justify-between gap-4">
             <h2 className="font-serif text-[40px] sm:text-[52px] leading-none tracking-[-0.01em]">{t('rank.title')}</h2>
             <Link to="/products" className="text-primary text-lg whitespace-nowrap">{t('rank.all')}</Link>
           </div>
-          <div className="mt-10 grid grid-cols-[minmax(0,1fr)] gap-14">{rankings.data.map((r) => <RankingRow key={r.id} ranking={r} />)}</div>
+          <div className="mt-10">{latestRanking.topics?.length ? <TopicStrip ranking={latestRanking} /> : <RankingRow ranking={latestRanking} />}</div>
         </section>
       )}
 
