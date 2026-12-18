@@ -15,7 +15,9 @@ import ProductDetail from './pages/ProductDetail.jsx'
 import ProductEditor from './pages/ProductEditor.jsx'
 import IngredientPage from './pages/IngredientPage.jsx'
 import Shelf from './pages/Shelf.jsx'
-import Rankings from './pages/Rankings.jsx'
+import Products from './pages/Products.jsx'
+import ThemeRanking from './pages/ThemeRanking.jsx'
+import ProductMap from './pages/ProductMap.jsx'
 import RankDetail from './pages/RankDetail.jsx'
 
 function SetupBanner() {
@@ -60,13 +62,14 @@ function Shell() {
         <Route path="/recipes/new" element={<RecipeEditor />} />
         <Route path="/recipes/:id/edit" element={<RecipeEditor />} />
         <Route path="/recipes/:id" element={<RecipeDetail />} />
-        <Route path="/products" element={<Browse type="product" />} />
+        <Route path="/products" element={<Products />} />
+        <Route path="/products/top/:id" element={<ThemeRanking />} />
+        <Route path="/products/map/:domain" element={<ProductMap />} />
+        <Route path="/products/c/:slug" element={<RankDetail />} />
         <Route path="/products/:id/edit" element={<ProductEditor />} />
         <Route path="/products/:id" element={<ProductDetail />} />
         <Route path="/ingredients/:id" element={<IngredientPage />} />
         <Route path="/shelf" element={<Shelf />} />
-        <Route path="/rankings" element={<Rankings />} />
-        <Route path="/rankings/:slug" element={<RankDetail />} />
         <Route path="/mission" element={<Mission />} />
         <Route path="*" element={<Soon title="404" />} />
       </Routes>

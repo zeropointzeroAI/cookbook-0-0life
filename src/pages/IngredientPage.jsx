@@ -1,15 +1,17 @@
-import { useParams } from 'react-router-dom'
+import { Navigate, useParams } from 'react-router-dom'
 import { useI18n } from '../lib/i18n.jsx'
 import { useAsync } from '../lib/useAsync.js'
-import { getIngredient } from '../lib/api.js'
+import { getIngredient, getNodeSlugForIngredient } from '../lib/api.js'
 import IngredientRanking from '../components/IngredientRanking.jsx'
 
 // 食材页：这个食材的推荐商品，可按推荐 / 每 100g 价格 / 销量排序
 export default function IngredientPage() {
   const { id } = useParams()
   const { t, pick } = useI18n()
+  const slug = useAsync(() => getNodeSlugForIngredient(id).catch(() => null), [id])
   const d = useAsync(() => getIngredient(id), [id])
-  if (d.loading) return <main className="max-w-5xl mx-auto px-4 py-16 text-muted">{t('common.loading')}</main>
+  if (slug.data) return <Navigate to={`/products/c/${slug.data}`} replace />
+  if (d.loading || slug.loading) return <main className="max-w-5xl mx-auto px-4 py-16 text-muted">{t('common.loading')}</main>
   const ing = d.data?.ingredient
   if (!ing) return <main className="max-w-5xl mx-auto px-4 py-16"><p className="card p-6">{t('list.empty')}</p></main>
   return (

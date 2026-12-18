@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useParams } from 'react-router-dom'
 import { useI18n } from '../lib/i18n.jsx'
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from '../config.js'
 
-// 排行榜：泡泡地图 / 清单（public/rankmap.html，嵌在页面里，铺满导航栏下面的空间）
-// 点「查看详情」→ 分类详情页；点「返回」→ 回到用户来的那一页
-export default function Rankings() {
+// 点大泡泡后：泡泡地图直接打开这个大类（public/rankmap.html#food），铺满导航栏下面
+export default function ProductMap() {
+  const { domain } = useParams()
   const { lang, t } = useI18n()
   const navigate = useNavigate()
   const ref = useRef(null)
@@ -22,21 +22,18 @@ export default function Rankings() {
   useEffect(() => {
     const onMsg = (e) => {
       if (e.source !== ref.current?.contentWindow) return
-      if (e.data?.type === 'rank-open' && e.data.slug) navigate(`/rankings/${e.data.slug}`)
-      if (e.data?.type === 'rank-back') {
-        if ((window.history.state?.idx ?? 0) > 0) navigate(-1)
-        else navigate('/')
-      }
+      if (e.data?.type === 'rank-open' && e.data.slug) navigate(`/products/c/${e.data.slug}`)
+      if (e.data?.type === 'rank-back') navigate('/products')
     }
     window.addEventListener('message', onMsg)
     return () => window.removeEventListener('message', onMsg)
   }, [navigate])
 
-  const src = `${import.meta.env.BASE_URL}rankmap.html?lang=${lang}&sb=${encodeURIComponent(SUPABASE_URL)}&k=${encodeURIComponent(SUPABASE_ANON_KEY)}`
+  const src = `${import.meta.env.BASE_URL}rankmap.html?lang=${lang}&sb=${encodeURIComponent(SUPABASE_URL)}&k=${encodeURIComponent(SUPABASE_ANON_KEY)}#${domain}`
   return (
     <main>
-      <h1 className="sr-only">{t('rank.title')}</h1>
-      <iframe ref={ref} key={lang} src={src} title={t('rank.title')} className="block w-full border-0" style={{ height: h }} />
+      <h1 className="sr-only">{t('list.products')}</h1>
+      <iframe ref={ref} key={lang + domain} src={src} title={t('list.products')} className="block w-full border-0" style={{ height: h }} />
     </main>
   )
 }
