@@ -58,18 +58,29 @@ export default function Products() {
       <h1 className="font-serif text-[44px] sm:text-[60px] leading-none tracking-[-0.01em]">{t('list.products')}</h1>
 
       {ranks.length > 0 && (
-        <section className="mt-10 card px-5 sm:px-8 py-6">
-          <p className="eyebrow">{t('rank.title')}</p>
-          <ul className="mt-3 grid sm:grid-cols-2 lg:grid-cols-3 gap-x-10">
-            {ranks.map((r) => (
-              <li key={r.id} className="border-b border-line">
-                <Link to={`/products/top/${r.id}`} className="flex items-baseline justify-between gap-3 py-3 hover:text-primary">
-                  <span className="text-[16px] sm:text-[17px]">{listLabel(r.title, lang, pick)}</span>
-                  <span className="text-sm text-muted whitespace-nowrap">{t('hub.count').replace('{n}', r.items.length + (r.topics?.length ?? 0))} →</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
+        <section className="mt-10">
+          <h2 className="font-serif text-center text-[32px] sm:text-[48px] leading-none">{t('rank.title')}</h2>
+          <p className="mt-3 text-center italic text-muted text-[15px]">{t('hub.rankSub')}</p>
+          <div className="mt-6 grid sm:grid-cols-2 lg:grid-cols-3 border-t border-l border-line">
+            {ranks.map((r) => {
+              const rows = r.topics?.length
+                ? r.topics.map((x) => ({ key: x.node.id, to: `/products/c/${x.node.slug}`, label: pick(x.node.name) }))
+                : r.items.map((x) => ({ key: x.product.id, to: `/products/${x.product.id}`, label: pick(x.product.title) }))
+              return (
+                <div key={r.id} className="border-r border-b border-line px-5 sm:px-6 pt-5 pb-6">
+                  <Link to={`/products/top/${r.id}`} className="block font-medium text-[16px] sm:text-[17px] leading-snug hover:text-primary">{pick(r.title)} →</Link>
+                  <ol className="mt-3 text-[15px] leading-[1.9]">
+                    {rows.map((x, k) => (
+                      <li key={x.key} className="flex gap-2 min-w-0">
+                        <span className="w-5 shrink-0 text-right text-muted tabular-nums">{k + 1}</span>
+                        <Link to={x.to} className="truncate hover:text-primary">{x.label}</Link>
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+              )
+            })}
+          </div>
         </section>
       )}
 
