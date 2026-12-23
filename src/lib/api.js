@@ -347,3 +347,50 @@ export function imgFromPaste(v) {
 
 export const isCoupangBanner = (u) => /coupangcdn\.com\/image\/affiliate\/banner\//i.test(String(u || ''))
 export const BANNER_WARN = '这是 Coupang 整张卡片图（带 logo 和按钮），不适合当产品图。请在 Coupang 商品页的大图上点右键 →「复制图片地址」，再贴到这里。'
+
+// ---------- 个人主页 / 关注 ----------
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+export async function getProfile(key) {
+  const k = String(key || '').replace(/^@/, '')
+  if (!k) return null
+  if (UUID.test(k)) return run(supabase.from('profiles').select('*').eq('id', k).maybeSingle())
+  const { data, error } = await supabase.from('profiles').select('*').ilike('handle', k).maybeSingle()
+  return error ? null : data   // 还没加 handle 栏位时当作找不到
+}
+export async function getProfileStats(id) {
+  const { data, error } = await supabase.rpc('profile_stats', { _id: id })
+  if (!error && data?.[0]) return data[0]
+  // 还没运行 0013 时，用普通查询算
+  const [r, a, b] = await Promise.all([
+    supabase.from('items').select('id', { count: 'exact', head: true }).eq('author_id', id).eq('type', 'recipe').eq('status', 'published'),
+    supabase.from('follows').select('follower_id', { count: 'exact', head: true }).eq('following_id', id),
+    supabase.from('follows').select('following_id', { count: 'exact', head: true }).eq('follower_id', id),
+  ])
+  return { recipes: r.count ?? 0, followers: a.count ?? 0, following: b.count ?? 0 }
+}
+export async function listUserRecipes(id, { drafts = false } = {}) {
+  let q = supabase.from('items').select(CARD).eq('author_id', id).eq('type', 'recipe').order('created_at', { ascending: false }).limit(200)
+  if (!drafts) q = q.eq('status', 'published')
+  return (await run(q)).map(normalize)
+}
+export async function listUserBookmarks(id) {
+  const rows = await run(supabase.from('bookmarks').select(`created_at, item:items(${CARD})`).eq('user_id', id).order('created_at', { ascending: false }).limit(200))
+  return rows.map((r) => r.item && normalize(r.item)).filter(Boolean)
+}
+export async function isFollowing(me, them) {
+  if (!me || !them || me === them) return false
+  const { data } = await supabase.from('follows').select('following_id').eq('follower_id', me).eq('following_id', them).maybeSingle()
+  return !!data
+}
+export async function setFollow(them, on) {
+  const { data: u } = await supabase.auth.getUser()
+  if (!u?.user) throw new Error('login')
+  const r = on
+    ? await supabase.from('follows').insert({ following_id: them })
+    : await supabase.from('follows').delete().eq('follower_id', u.user.id).eq('following_id', them)
+  if (r.error && !/duplicate/i.test(r.error.message)) throw r.error
+}
+export async function updateMyProfile(id, patch) {
+  const { error } = await supabase.from('profiles').update({ ...patch, updated_at: new Date().toISOString() }).eq('id', id)
+  if (error) throw error
+}

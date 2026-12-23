@@ -1,3 +1,4 @@
+import Avatar from './Avatar.jsx'
 import { useRef } from 'react'
 import { Link } from 'react-router-dom'
 import { useI18n } from '../lib/i18n.jsx'
@@ -13,9 +14,11 @@ export function Byline({ item, small }) {
   const size = small ? 'w-7 h-7 text-[11px]' : 'w-9 h-9 text-xs'
   return (
     <span className="inline-flex items-center gap-2 text-muted text-[15px]">
-      {avatar
-        ? <img src={avatar} alt="" className={`${size} rounded-full object-cover bg-line`} loading="lazy" />
-        : <span className={`${size} rounded-full bg-ink text-white grid place-items-center font-semibold`}>0.0</span>}
+      {item.author
+        ? <Avatar user={item.author} size={small ? 28 : 36} />
+        : avatar
+          ? <img src={avatar} alt="" className={`${size} rounded-full object-cover bg-line`} loading="lazy" />
+          : <span className={`${size} rounded-full bg-ink text-white grid place-items-center font-semibold`}>0.0</span>}
       <span className="truncate">{t('card.by')} {name}</span>
       {verified && <VerifiedIcon className="text-primary shrink-0" />}
     </span>
@@ -58,7 +61,7 @@ function useTilt() {
   }
 }
 
-export function RecipeCard({ item }) {
+export function RecipeCard({ item, hot = false }) {
   const { pick, t } = useI18n()
   const tilt = useTilt()
   const cover = imgUrl(item.cover_url)
@@ -66,6 +69,7 @@ export function RecipeCard({ item }) {
     <Link to={`/recipes/${item.id}`} {...tilt} className="group block card overflow-hidden transition-[transform,box-shadow] duration-200 hover:shadow-lg will-change-transform">
       <div className="relative">
         {cover && <img src={cover} alt="" loading="lazy" className="w-full aspect-[16/9] object-cover" />}
+        {hot && <span className="absolute top-12 sm:top-14 left-0 z-10 inline-flex items-center h-7 pl-3 pr-5 bg-primary text-white text-[13px] font-bold tracking-[0.06em] [clip-path:polygon(0_0,100%_0,calc(100%-8px)_50%,100%_100%,0_100%)]">Hot</span>}
         <div className={`${cover ? 'absolute top-3 left-3 sm:top-4 sm:left-4' : 'px-3 pt-3 sm:px-8 sm:pt-6'} flex gap-1.5`}>
           {item.featured && <span className="px-2.5 py-0.5 rounded-full bg-primary text-white text-[12px] sm:text-[14px]">{t('ra.recommended')}</span>}
           {item.status && item.status !== 'published' && <span className="px-2.5 py-0.5 rounded-full bg-ink text-white text-[12px] sm:text-[14px]">{t('ra.hidden')}</span>}

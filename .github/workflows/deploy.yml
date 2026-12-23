@@ -5,6 +5,8 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  schedule:
+    - cron: '17 18 * * *'   # 每天凌晨 3 点多（韩国时间）重新发布一次，让新菜谱也有分享预览卡片
 
 permissions:
   contents: read

@@ -11,6 +11,8 @@ import { TagChips, RelatedProducts, Comments, RelatedRecipes } from '../componen
 import { Byline, CategoryLabel, Meta, Price, Rating } from '../components/Cards.jsx'
 import { PrinterIcon, DownloadIcon, PencilIcon, BookmarkIcon, StarIcon, MinusIcon, PlusIcon } from '../components/Icons.jsx'
 import { StepSegment } from '../components/StepMedia.jsx'
+import ShareButton from '../components/ShareButton.jsx'
+import UserChip from '../components/UserChip.jsx'
 import { youtubeId } from '../lib/video.js'
 
 function Stars({ itemId }) {
@@ -96,7 +98,9 @@ export default function RecipeDetail() {
   if (!item.data) return <main className="max-w-6xl mx-auto px-4 py-16"><p className="card p-6">{t('recipe.notFound')}</p></main>
 
   const it = item.data
-  const canEdit = !!session && (isAdmin || it.author?.id === session.user.id)
+  const isMine = !!session && it.author?.id === session.user.id
+  const canEdit = !!session && (isAdmin || isMine)
+  const shareUrl = `${location.origin}${import.meta.env.BASE_URL}s/${it.id}/`
   const base = r?.servings || 1
   const factor = servings ? servings / base : 1
   const rawSteps = Array.isArray(r?.steps) ? r.steps : []
@@ -114,7 +118,7 @@ export default function RecipeDetail() {
           <div className="flex flex-wrap gap-3 no-print">
             <button className="btn-outline" onClick={() => sheetRef.current && printSheet(sheetRef.current)}><PrinterIcon /> {t('recipe.print')}</button>
             <button className="btn-outline" disabled={pdfBusy} onClick={savePdf}><DownloadIcon /> {pdfBusy ? t('common.loading') : t('recipe.savePdf')}</button>
-            {canEdit && <Link className="btn-outline" to={`/recipes/${it.id}/edit`}><PencilIcon /> {t('recipe.edit')}</Link>}
+            {canEdit && !isMine && <Link className="btn-outline" to={`/recipes/${it.id}/edit`}><PencilIcon /> {t('recipe.edit')}</Link>}
             {r?.pdf_url && <a className="btn-outline" href={imgUrl(r.pdf_url)} target="_blank" rel="noreferrer"><DownloadIcon /> {t('recipe.original')}</a>}
           </div>
           <Link to="/recipes" className="inline-block mt-8 text-muted text-lg no-print">{t('recipe.back')}</Link>
@@ -122,10 +126,15 @@ export default function RecipeDetail() {
           <div className="mt-10"><CategoryLabel item={it} /></div>
           <h1 className="font-serif text-[44px] sm:text-[64px] 2xl:text-[72px] leading-[1.04] tracking-[-0.02em] mt-3">{enFirst(it.title, lang).filter(Boolean).join(' | ')}</h1>
           {pick(it.summary) && <p className="mt-5 text-muted text-xl sm:text-[26px] leading-snug">{pick(it.summary)}</p>}
-          <div className="mt-6"><Byline item={it} /></div>
+          <div className="mt-6">{it.author ? <UserChip user={it.author} /> : <Byline item={it} />}</div>
           <div className="mt-8 py-5 border-y border-line flex flex-wrap items-center justify-between gap-4 no-print">
             <Stars itemId={it.id} />
-            <BookmarkButton itemId={it.id} />
+            <div className="flex flex-wrap items-center gap-2">
+              {isMine
+                ? <Link className="btn-outline" to={`/recipes/${it.id}/edit`}><PencilIcon /> {t('recipe.edit')}</Link>
+                : <BookmarkButton itemId={it.id} />}
+              <ShareButton url={shareUrl} title={pick(it.title)} text={pick(it.summary)} />
+            </div>
           </div>
           <div className="mt-6"><Meta recipe={r} /></div>
           <TagChips tags={it.tags} className="mt-5" />
