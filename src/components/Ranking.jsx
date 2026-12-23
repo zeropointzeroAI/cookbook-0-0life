@@ -39,7 +39,7 @@ export function RankingRow({ ranking }) {
         <h3 className="font-serif text-[30px] sm:text-[38px] leading-none">{pick(ranking.title)}</h3>
         {ranking.category && <span className="eyebrow">{pick(ranking.category.name)}</span>}
         {ranking.is_hidden && <span className="text-sm text-muted">· hidden</span>}
-        {pick(ranking.blurb) && <p className="w-full text-muted mt-1">{pick(ranking.blurb)}</p>}
+        {pick(ranking.blurb) && <p className="w-full text-muted mt-1 whitespace-pre-line">{pick(ranking.blurb)}</p>}
       </div>
       <div className="mt-5 grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-8 gap-x-3 gap-y-6 sm:gap-4">
         {items.map((e, k) => <RankTile key={e.product.id} entry={e} n={k + 1} />)}
@@ -55,7 +55,7 @@ export function TopicStrip({ ranking }) {
     <section className="min-w-0">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 pb-4 border-b border-line">
         <Link to={`/products/top/${ranking.id}`} className="font-serif text-[30px] sm:text-[38px] leading-none hover:text-primary">{pick(ranking.title)}</Link>
-        {pick(ranking.blurb) && <p className="w-full text-muted mt-1">{pick(ranking.blurb)}</p>}
+        {pick(ranking.blurb) && <p className="w-full text-muted mt-1 whitespace-pre-line">{pick(ranking.blurb)}</p>}
       </div>
       <ol className="mt-6 flex gap-4 sm:gap-5 overflow-x-auto pb-2 lg:grid lg:grid-cols-10 lg:overflow-visible">
         {ranking.topics.slice(0, 10).map((t, k) => (

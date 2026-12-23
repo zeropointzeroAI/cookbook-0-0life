@@ -49,7 +49,7 @@ export default function ThemeRanking() {
               <>
                 <p className="eyebrow mt-8">{t('rank.title')}</p>
                 <h1 className="font-serif text-[36px] sm:text-[52px] leading-[1.05] mt-2">{pick(r.title)}</h1>
-                {pick(r.blurb) && <p className="mt-4 text-[17px] text-muted max-w-3xl">{pick(r.blurb)}</p>}
+                {pick(r.blurb) && <p className="mt-4 text-[17px] text-muted max-w-3xl whitespace-pre-line">{pick(r.blurb)}</p>}
                 <ol className="mt-8 card divide-y divide-line">
                   {r.topics.map((x, k) => <TopicRow key={x.node.id} t={x} n={k + 1} />)}
                 </ol>
@@ -58,7 +58,7 @@ export default function ThemeRanking() {
             {!r.topics?.length && recipes.length > 0 && (
               <>
                 <h1 className="font-serif text-[36px] sm:text-[52px] leading-[1.05] mt-8">{pick(r.title)}</h1>
-                {pick(r.blurb) && <p className="mt-4 text-[17px] text-muted max-w-3xl">{pick(r.blurb)}</p>}
+                {pick(r.blurb) && <p className="mt-4 text-[17px] text-muted max-w-3xl whitespace-pre-line">{pick(r.blurb)}</p>}
               </>
             )}
             {recipes.length > 0 && (

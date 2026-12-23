@@ -84,7 +84,7 @@ export default function RankingEditor() {
               </div>
             </div>
             <label className="grid gap-1 text-sm">{t('rank.blurb')}
-              <input className="input" value={r.blurb?.[edit] ?? ''} onChange={(e) => patch(k, (x) => { x.blurb = { ...(x.blurb || {}), [edit]: e.target.value }; return x })} />
+              <textarea rows={3} className="input resize-y" value={r.blurb?.[edit] ?? ''} onChange={(e) => patch(k, (x) => { x.blurb = { ...(x.blurb || {}), [edit]: e.target.value }; return x })} />
             </label>
             <label className="flex items-center gap-2 text-sm">
               <input type="checkbox" className="w-5 h-5 accent-[var(--color-primary)]" checked={r.is_hidden} onChange={(e) => patch(k, (x) => { x.is_hidden = e.target.checked; return x })} /> {t('rank.hide')}

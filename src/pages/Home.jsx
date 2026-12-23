@@ -78,7 +78,7 @@ export default function Home() {
             <div className="flex items-end justify-between gap-4">
               <div>
                 <h2 className="font-serif text-[34px] sm:text-[44px] leading-none">{pick(cat?.name)}</h2>
-                {lists.data?.[slug] && <p className="text-muted text-lg mt-3">{pick(lists.data[slug].blurb)}</p>}
+                {lists.data?.[slug] && <p className="text-muted text-lg mt-3 whitespace-pre-line">{pick(lists.data[slug].blurb)}</p>}
               </div>
               <Link to={`/products?list=${slug}`} className="text-primary text-lg whitespace-nowrap">{t('home.seeList')}</Link>
             </div>

@@ -85,7 +85,7 @@ function AdminPanel({ node, ingredientId, ranking, onSaved }) {
       <div className="grid gap-2">
         <span className="text-[15px]">{t('hub.blurb')}</span>
         {LANGS.map(({ code: l, label }) => (
-          <textarea key={l} rows={2} className={field} value={blurb[l] || ''} placeholder={label} onChange={(e) => setBlurb({ ...blurb, [l]: e.target.value })} />
+          <textarea key={l} rows={4} className={`${field} resize-y`} value={blurb[l] || ''} placeholder={label} onChange={(e) => setBlurb({ ...blurb, [l]: e.target.value })} />
         ))}
       </div>
       {ingredientId ? (
@@ -167,7 +167,7 @@ export default function RankDetail() {
           <p className="eyebrow">{leaf && parent && path.length > 1 ? `${parent.name?.en ?? ''}${parent.name?.en && lang !== 'en' ? ' · ' : ''}${lang !== 'en' ? pick(parent.name) : ''}` : node.name?.en}</p>
           <h1 className="font-serif text-[44px] sm:text-[60px] leading-none mt-2">{pick(node.name)}</h1>
           {leaf && <p className="mt-3 text-muted text-lg">{[node.name?.en, lang !== 'ko' && node.name?.ko].filter((x) => x && x !== pick(node.name)).join(' · ')}</p>}
-          {blurb && <p className={`mt-4 leading-relaxed text-ink/80 max-w-2xl ${leaf ? 'text-[17px]' : 'font-serif italic text-[18px] text-muted'}`}>{blurb}</p>}
+          {blurb && <p className={`mt-4 leading-relaxed text-ink/80 max-w-2xl whitespace-pre-line ${leaf ? 'text-[17px]' : 'font-serif italic text-[18px] text-muted'}`}>{blurb}</p>}
           {leaf && ingInfo && (ingInfo.allergens || ingInfo.aliases?.length > 0) && (
             <div className="mt-5 flex flex-wrap gap-2 text-[14px]">
               {ingInfo.allergens && (ingInfo.allergens.length
