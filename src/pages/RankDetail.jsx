@@ -181,7 +181,7 @@ export default function RankDetail() {
       </div>
 
       {editing && isAdmin && !ing.loading && (
-        <AdminPanel key={node.id + tick} node={node} ingredientId={node.ingredient_id} ranking={ranking} onSaved={() => setTick((x) => x + 1)} />
+        <AdminPanel key={node.id + tick} node={node} ingredientId={node.ingredient_id} ranking={ranking} onSaved={() => { setTick((x) => x + 1); setEditing(false); window.scrollTo({ top: 0, behavior: 'smooth' }) }} />
       )}
 
       {children.length > 0 && (
