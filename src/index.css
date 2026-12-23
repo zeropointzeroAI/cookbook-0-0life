@@ -71,6 +71,11 @@ body { margin: 0; font-family: var(--font-sans); -webkit-font-smoothing: antiali
 .icon-btn:hover, .icon-btn:focus-visible, .icon-btn.is-on { color: var(--color-primary); }
 .icon-btn[data-tip]:hover::after, .icon-btn[data-tip]:focus-visible::after { content: attr(data-tip); position: absolute; bottom: calc(100% + 4px); left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: 12px; line-height: 1; padding: 6px 8px; border-radius: 6px; background: var(--color-ink); color: #fff; pointer-events: none; z-index: 60; }
 
+/* 菜谱纸卡（菜谱夹和 My Cook Plan 共用） */
+.paper-card { position: relative; width: 100%; aspect-ratio: 210/297; display: block; transition: transform .2s; }
+.paper-card:hover { transform: translateY(-3px) rotate(-.6deg); }
+.paper-card .paper { box-shadow: 0 1px 2px rgba(0,0,0,.14), 0 8px 16px -10px rgba(0,0,0,.35) !important; }
+
 /* 我的菜谱夹 */
 .shelf-app { position: relative; isolation: isolate; }
 .shelf-stage { position: relative; background: var(--color-card); border-radius: 16px; }
@@ -89,14 +94,14 @@ body { margin: 0; font-family: var(--font-sans); -webkit-font-smoothing: antiali
 .shelf-box .del { border: 0; background: none; color: var(--color-primary); width: 36px; height: 36px; font-size: 20px; margin: -8px -8px -8px 0; cursor: pointer; }
 .shelf-card { position: absolute; left: 0; top: 0; width: var(--cw, 160px); aspect-ratio: 210/297; perspective: 900px; touch-action: manipulation; cursor: grab; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; will-change: transform; z-index: 10; }
 .shelf-card.lift { cursor: grabbing; }
-.shelf-card .paper { position: absolute; inset: 0; background: #FBFAF6; border-radius: 2px; box-shadow: 0 1px 2px rgba(0,0,0,.2), 0 8px 16px -8px rgba(0,0,0,.4); container-type: inline-size; overflow: hidden; transition: box-shadow .25s; }
+.shelf-card .paper, .paper-card .paper { position: absolute; inset: 0; background: #FBFAF6; border-radius: 2px; box-shadow: 0 1px 2px rgba(0,0,0,.2), 0 8px 16px -8px rgba(0,0,0,.4); container-type: inline-size; overflow: hidden; transition: box-shadow .25s; }
 .shelf-card.lift .paper { box-shadow: 0 2px 4px rgba(0,0,0,.12), 0 34px 44px -14px rgba(0,0,0,.5); }
 .shelf-card:focus-visible { outline: none; }
 .shelf-card:focus-visible .paper { outline: 3px solid var(--color-primary); outline-offset: 3px; }
-.shelf-card .frame { position: absolute; inset: 6cqw; border: 1px solid #4D4D4D; display: flex; flex-direction: column; align-items: center; padding: 6cqw 6cqw 5cqw; color: #201914; text-align: center; }
-.shelf-card .frame > * { flex-shrink: 0; }
-.shelf-card .mark { border: 1.5px solid #201914; font: 600 6cqw/1 Inter, sans-serif; padding: 1.8cqw 2.6cqw; }
-.shelf-card img, .shelf-card .noimg { width: 100%; aspect-ratio: 7/5; object-fit: cover; margin-top: 7cqw; pointer-events: none; display: block; background: #EFEAE2; }
-.shelf-card .zh { font: 600 9.4cqw/1.2 var(--font-serif); margin: 6cqw 0 2cqw; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-.shelf-card .ft { margin-top: auto; padding-top: 2cqw; display: flex; gap: 4cqw; font: 5.4cqw/1 Inter, sans-serif; color: #201914; }
+.shelf-card .frame, .paper-card .frame { position: absolute; inset: 6cqw; border: 1px solid #4D4D4D; display: flex; flex-direction: column; align-items: center; padding: 6cqw 6cqw 5cqw; color: #201914; text-align: center; }
+.shelf-card .frame > *, .paper-card .frame > * { flex-shrink: 0; }
+.shelf-card .mark, .paper-card .mark { border: 1.5px solid #201914; font: 600 6cqw/1 Inter, sans-serif; padding: 1.8cqw 2.6cqw; }
+.shelf-card img, .shelf-card .noimg, .paper-card img, .paper-card .noimg { width: 100%; aspect-ratio: 7/5; object-fit: cover; margin-top: 7cqw; pointer-events: none; display: block; background: #EFEAE2; }
+.shelf-card .zh, .paper-card .zh { font: 600 9.4cqw/1.2 var(--font-serif); margin: 6cqw 0 2cqw; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.shelf-card .ft, .paper-card .ft { margin-top: auto; padding-top: 2cqw; display: flex; gap: 4cqw; font: 5.4cqw/1 Inter, sans-serif; color: #201914; }
 .shelf-card .sheen { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(115deg, transparent calc(var(--sx,50%) - 22%), rgba(255,255,255,.42) var(--sx,50%), transparent calc(var(--sx,50%) + 22%)); opacity: var(--so, 0); }

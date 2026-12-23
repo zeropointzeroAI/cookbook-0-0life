@@ -87,8 +87,7 @@ export default function Header() {
     { to: '/recipes', label: t('nav.recipes') },
     { to: '/library', label: t('nav.library') },
     { to: '/products', label: t('nav.products') },
-    { to: '/shelf', label: t('nav.shelf') },
-    ...(user ? [{ to: '/plan', label: t('plan.nav') }] : []),
+    { to: '/plan', label: 'My Cook Plan' },
     ...(isAdmin ? [{ to: '/admin', label: t('nav.admin') }] : []),
   ]
   return (
