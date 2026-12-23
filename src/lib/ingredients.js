@@ -103,7 +103,11 @@ export function segment(text, index) {
       const at = low.indexOf(k.key, from)
       if (at < 0) break
       const end = at + k.key.length
-      const okBound = k.han || ((at === 0 || !/[a-z]/.test(low[at - 1])) && (end === low.length || !/[a-z]/.test(low[end])))
+      // 单个韩文字（김、떡、밥）要独立成词，免得「김칫국물」里的「김」被认成海苔
+      const HG = /[가-힣]/
+      const oneHangul = k.key.length === 1 && HG.test(k.key)
+      const okBound = oneHangul ? (at === 0 || !HG.test(low[at - 1])) && (end === low.length || !HG.test(low[end]))
+        : k.han || ((at === 0 || !/[a-z]/.test(low[at - 1])) && (end === low.length || !/[a-z]/.test(low[end])))
       if (okBound && !taken.slice(at, end).some(Boolean)) {
         for (let i = at; i < end; i++) taken[i] = true
         hits.push({ at, end, id: k.id })
