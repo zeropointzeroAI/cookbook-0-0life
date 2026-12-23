@@ -205,3 +205,20 @@ ${ing ? `主要食材：${ing}\n` : ''}
 - 画面里不要出现任何文字、logo、水印、手或人。
 - 菜的样子要符合这道菜真实的做法，不要加菜谱里没有的配料。`
 }
+
+// 过敏检查结果：用户把检查单图片 + 这段提示词发给自己的 AI，再把回复粘贴回设置页
+export function allergyScanPrompt(lang = 'zh') {
+  const ask = { zh: '请看我附上的过敏检查结果图片（可能是韩文、中文或英文的检查单，比如 MAST / IgE 检测）。', en: 'Please read the allergy test result image I attached (it may be in Korean, Chinese or English, e.g. a MAST / IgE panel).', ko: '첨부한 알레르기 검사 결과 이미지를 읽어 주세요 (MAST / IgE 검사지 등, 한국어·중국어·영어일 수 있어요).' }[lang] || ''
+  return `${ask}
+
+Find every FOOD item that is positive / elevated (class 1 or higher, or marked high / 양성 / 阳性). Ignore non-food items (dust mites, pollen, pets, mould, latex, drugs).
+Map each one to these codes only:
+egg (egg white, egg yolk, 달걀흰자, 난황), dairy (milk, cheese, casein, 우유), nuts (almond, walnut, cashew, hazelnut, pistachio, 호두, 아몬드), peanut, gluten (wheat, barley, rye, 밀, 보리), soy (soybean, 대두), fish (cod, salmon, tuna, mackerel, 고등어), shellfish (shrimp, crab, lobster, clam, oyster, mussel, 새우, 게, 조개), sesame, honey, meat (beef, pork, chicken, 소고기, 돼지고기, 닭고기).
+
+Reply with JSON only, nothing else:
+{
+  "allergens": ["egg", "dairy"],
+  "found": [{"item": "달걀흰자 Egg white", "class": "3", "code": "egg"}],
+  "unsure": ["items you could not read clearly or could not map"]
+}`
+}
