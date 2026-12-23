@@ -29,9 +29,16 @@ export function loadIngredientIndex() {
     // 先带上别名 / 过敏原（0011 之后才有）；还没跑 0011 时退回旧字段
     cache = supabase.from('ingredients').select(`${COLS}, aliases, allergens`)
       .then((r) => (r.error ? supabase.from('ingredients').select(COLS) : r))
-      .then(({ data, error }) => {
+      // 食材库节点的三语名也算进来（有的食材在食材表里只有英文 / 韩文名，例如 carrot 没有「胡萝卜」）
+      .then(async (r) => {
+        const n = await supabase.from('ranking_nodes').select('name, ingredient_id').not('ingredient_id', 'is', null)
+        return { ...r, nodes: n.error ? [] : n.data }
+      })
+      .then(({ data, error, nodes }) => {
         if (error) throw error
         const byId = new Map(data.map((i) => [i.id, i]))
+        const extra = new Map()
+        for (const nd of nodes ?? []) if (byId.has(nd.ingredient_id)) extra.set(nd.ingredient_id, [...(extra.get(nd.ingredient_id) ?? []), ...Object.values(nd.name ?? {})])
         const isHan = (w) => HAN.test(w) || /[가-힣]/.test(w)
         const list = data
           .map((i) => ({ ...i, target: i.merged_into && byId.get(i.merged_into) ? i.merged_into : i.id }))
@@ -39,6 +46,7 @@ export function loadIngredientIndex() {
             i.name_key && { key: i.name_key.toLowerCase(), id: i.target, han: false },
             ...['en', 'zh', 'ko'].map((l) => i.name?.[l] && { key: String(i.name[l]).toLowerCase(), id: i.target, han: isHan(i.name[l]) }),
             ...(i.aliases ?? []).map((a) => a && { key: String(a).toLowerCase(), id: i.target, han: isHan(a) }),
+            ...(extra.get(i.id) ?? []).map((a) => a && { key: String(a).toLowerCase(), id: i.target, han: isHan(a) }),
           ])
           // 英文名自动加复数：carrot → carrots，potato → potatoes，berry → berries
           .flatMap((x) => (!x || x.han || /s$/.test(x.key) ? [x] : [x, { ...x, key: /[^aeiou]y$/.test(x.key) ? x.key.slice(0, -1) + 'ies' : /(o|ch|sh|x)$/.test(x.key) ? x.key + 'es' : x.key + 's' }]))
