@@ -89,7 +89,7 @@ export function extractJson(text) {
 }
 
 // 食材 / 分类简介：让 AI 写三语简介，粘贴回来一键填入
-export function blurbPrompt(node, path = [], leaf = true, current = {}) {
+export function blurbPrompt(node, path = [], leaf = true, current = {}, tips = {}) {
   const n = node.name || {}
   const where = path.map((p) => p.name?.zh || p.name?.en).filter(Boolean).join(' › ')
   const has = ['zh', 'en', 'ko'].some((l) => current[l]?.trim())
@@ -97,13 +97,13 @@ export function blurbPrompt(node, path = [], leaf = true, current = {}) {
 
 名称：${n.zh || ''} / ${n.en || ''} / ${n.ko || ''}
 所在分类：${where || '食材库'}
-${has ? `现有简介（可以在此基础上改写、补充）：\n${JSON.stringify(current, null, 2)}\n` : ''}
+${has ? `现有简介（可以在此基础上改写、补充）：\n${JSON.stringify(current, null, 2)}\n` : ''}${tips.choose || tips.store ? `现有「怎么挑 / 怎么保存」：\n${JSON.stringify(tips, null, 2)}\n` : ''}
 要求：
 - 三种语言都要写：zh（简体中文）、en（英文）、ko（韩文），意思一致，自然口语，不要直译腔。
-- ${leaf ? '写 2–4 段：它的特点和营养亮点、怎么挑选、怎么保存、最适合的做法或搭配。每段 1–2 句。' : '写 1 句话，概括这一类食材怎么吃更健康。'}
+- ${leaf ? '简介写 1–3 段：它的特点和营养亮点、最适合的做法或搭配。每段 1–2 句。\n- 另外单独写「怎么挑」（choose）和「怎么保存」（store），各 1–3 条，每条一行。不适用的（比如调味料不用挑）可以留空字符串。' : '写 1 句话，概括这一类食材怎么吃更健康。'}
 - 每段之间用 \\n 换行；需要强调的词用 **加粗**（每段最多一处）。
 - 不推荐任何含糖或含添加剂的吃法；需要甜味时写阿洛酮糖（en: allulose，ko: 알룰로스）；酱油写酿造酱油（en: brewed soy sauce，ko: 양조간장）。
 - 不写夸大的功效（不说“治疗”“排毒”等）。
 - 只输出一段 JSON，不要任何解释：
-{"zh": "", "en": "", "ko": ""}`
+${leaf ? '{"zh": "", "en": "", "ko": "", "choose": {"zh": "", "en": "", "ko": ""}, "store": {"zh": "", "en": "", "ko": ""}}' : '{"zh": "", "en": "", "ko": ""}'}`
 }
