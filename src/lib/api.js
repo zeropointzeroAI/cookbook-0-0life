@@ -158,7 +158,7 @@ export const rate = (itemId, stars) => run(supabase.from('ratings').upsert({ ite
 
 // 图片上传到 media/<用户id>/...
 // 上传前压缩：最长边 1200px，转成 webp（截图常常几 MB，压完一般只有几十 KB）
-async function shrinkImage(file, max = 1200) {
+export async function shrinkImage(file, max = 1200) {
   if (!/^image\/(png|jpe?g|webp|bmp)$/i.test(file.type || '')) return file
   try {
     const bmp = await createImageBitmap(file)
