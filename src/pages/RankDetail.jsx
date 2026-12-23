@@ -6,6 +6,9 @@ import { useAsync } from '../lib/useAsync.js'
 import { getRankNode, getIngredient, getRecipesUsingNames, listItems, updateRankNode, saveIngredientRanking, uploadImage, imgUrl } from '../lib/api.js'
 import { RichBlurb, BlurbField } from '../components/RichBlurb.jsx'
 import { AI_SITES, blurbPrompt, extractJson } from '../lib/prompts.js'
+import { supabase } from '../lib/supabase.js'
+import { langOf, toNumber } from '../lib/importParse.js'
+import { platformOf } from '../lib/ingredients.js'
 import { spriteURL } from '../lib/sprites.js'
 import { Price, RecipeCard } from '../components/Cards.jsx'
 import { ArrowUpIcon, ArrowDownIcon, TrashIcon, PencilIcon } from '../components/Icons.jsx'
@@ -60,6 +63,26 @@ function AdminPanel({ node, ingredientId, ranking, onSaved, mode = 'info', path 
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState('')
   const [aiOpen, setAiOpen] = useState(false)
+  const [np, setNp] = useState(null) // 新产品表单 { name, brand, price, url, image }
+  const createProduct = async () => {
+    const name = np.name.trim(); if (!name) return
+    setBusy(true); setMsg('')
+    try {
+      const lg = langOf(name)
+      const { data: item, error } = await supabase.from('items').insert({
+        type: 'product', status: 'published', source_lang: lg, title: { [lg]: name }, cover_url: np.image.trim() || null,
+      }).select('id, title, cover_url, status').single()
+      if (error) throw error
+      const url = np.url.trim()
+      const { error: e2 } = await supabase.from('product_details').insert({
+        item_id: item.id, price: toNumber(np.price), currency: 'KRW', brand: np.brand.trim() || null,
+        affiliate_url: url || null, platform: url ? platformOf(url) : null, specs: {},
+      })
+      if (e2) throw e2
+      setList((a) => [...a, item]); setAll((a) => [...a, item]); setNp(null); setQ('')
+      setMsg('已新建并加入排行，点「保存」生效')
+    } catch (e) { setMsg(e.message) } finally { setBusy(false) }
+  }
   const [paste, setPaste] = useState('')
   const [copied, setCopied] = useState(false)
   const [aiMsg, setAiMsg] = useState('')
@@ -136,7 +159,27 @@ function AdminPanel({ node, ingredientId, ranking, onSaved, mode = 'info', path 
             ))}
             {!list.length && <li className="px-3 py-3 text-muted text-[15px]">{t('ingredient.none')}</li>}
           </ol>
-          <input className={field} value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('hub.search')} />
+          <div className="flex flex-wrap gap-2">
+            <input className={`${field} flex-1 min-w-[220px]`} value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('hub.search')} />
+            <button type="button" onClick={() => setNp(np ? null : { name: q.trim(), brand: '', price: '', url: '', image: '' })}
+              className="min-h-11 px-4 rounded-lg border border-primary/60 bg-card hover:bg-white text-[15px]">{np ? '取消' : '+ 添加新产品'}</button>
+          </div>
+          {np && (
+            <div className="rounded-lg border border-line bg-card p-4 grid gap-2">
+              <p className="text-[14px] text-muted">网站里还没有的产品，在这里新建，建好自动加入排行。图片、简介等以后可在产品页再补。</p>
+              <input className={field} value={np.name} onChange={(e) => setNp({ ...np, name: e.target.value })} placeholder="产品名称（必填）" />
+              <div className="grid sm:grid-cols-2 gap-2">
+                <input className={field} value={np.brand} onChange={(e) => setNp({ ...np, brand: e.target.value })} placeholder="品牌" />
+                <input className={field} value={np.price} onChange={(e) => setNp({ ...np, price: e.target.value })} placeholder="价格（₩）" inputMode="numeric" />
+              </div>
+              <input className={field} value={np.url} onChange={(e) => setNp({ ...np, url: e.target.value })} placeholder="购买链接（Coupang Partners 等）" />
+              <div className="flex gap-2 items-center">
+                {np.image.trim() && <img src={imgUrl(np.image.trim())} alt="" className="w-11 h-11 rounded-lg object-cover border border-line shrink-0" />}
+                <input className={field} value={np.image} onChange={(e) => setNp({ ...np, image: e.target.value })} placeholder="产品图片网址" />
+              </div>
+              <button type="button" disabled={busy || !np.name.trim()} onClick={createProduct} className="justify-self-start min-h-11 px-5 rounded-lg bg-primary text-white text-[15px] disabled:opacity-50">新建并加入排行</button>
+            </div>
+          )}
           {hits.length > 0 && (
             <ul className="card divide-y divide-line">
               {hits.map((p) => (
