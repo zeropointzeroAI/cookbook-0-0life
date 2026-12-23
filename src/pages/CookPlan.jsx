@@ -148,7 +148,7 @@ function RecipeGrid({ onAdd, activeLabel }) {
             className="group relative cursor-grab active:cursor-grabbing">
             <Link to={`/recipes/${r.id}`} draggable={false} aria-label={pick(r.title)}><PaperCard r={r} no={i + 1} /></Link>
             <button onClick={() => onAdd(r)} aria-label={`${t('plan.addTo')} · ${activeLabel}`} data-tip={`${t('plan.addTo')} · ${activeLabel}`}
-              className="icon-btn !absolute right-1 -top-3 !w-9 !h-9 bg-white text-[20px] leading-none shadow-[0_1px_4px_rgba(32,25,20,.18)] sm:opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity">+</button>
+              className="icon-btn !absolute right-1 -top-3 !w-9 !h-9 bg-white text-[20px] leading-none shadow-[0_1px_4px_rgba(32,25,20,.18)] lg:opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity">+</button>
           </div>
         ))}
       </div>
@@ -285,6 +285,18 @@ export function CookPlanBody({ compact = false }) {
     } catch { /* 不是菜谱 */ }
   }
   const rangeText = `${parse(from).toLocaleDateString(locale(lang), { month: 'short', day: 'numeric' })} – ${parse(to).toLocaleDateString(locale(lang), { month: 'short', day: 'numeric' })}`
+  const miniCards = (list) => (
+    <div className="flex flex-wrap gap-2.5">
+      {list.map((e) => (
+        <div key={e.id} draggable onDragStart={(ev) => ev.dataTransfer.setData('text/plain', JSON.stringify({ entry: e.id }))} className="group relative w-[76px] cursor-grab">
+          <Link to={`/recipes/${e.item.id}`} draggable={false} title={pick(e.item.title)}><PaperCard r={e.item} small /></Link>
+          <button onClick={() => remove(e)} aria-label={t('plan.remove')} className="absolute -top-2 -right-2 w-6 h-6 rounded-full bg-ink text-white text-[14px] leading-none grid place-items-center lg:opacity-0 group-hover:opacity-100 focus-visible:opacity-100 no-print">×</button>
+          <button onClick={() => cycleSlot(e)} title={t('plan.changeSlot')} className="mt-1 w-full text-[11px] text-muted hover:text-primary">{t('plan.' + e.slot)}</button>
+        </div>
+      ))}
+    </div>
+  )
+  const activeList = () => sorted(entries.filter((e) => e.day === activeDay))
   const sorted = (list) => [...list].sort((a, b) => SLOTS.indexOf(a.slot) - SLOTS.indexOf(b.slot) || a.position - b.position)
 
   return (
@@ -293,7 +305,7 @@ export function CookPlanBody({ compact = false }) {
       <div className="flex flex-wrap gap-10 items-start relative">
         <RecipeGrid onAdd={(r) => add(activeDay, { id: r.id, servings: r.recipe?.servings, slot: slotOf(r) })} activeLabel={dLabel(activeDay)} />
 
-        <aside aria-label={t('plan.title')} className={`max-lg:order-first flex-[1_1_360px] ${compact ? '' : 'max-w-[420px]'} border border-line rounded-2xl bg-white p-5 print:border-0 print:p-0 print:max-w-none`}>
+        <aside aria-label={t('plan.title')} className={`max-lg:order-first max-lg:w-full min-w-0 flex-[1_1_360px] ${compact ? '' : 'max-w-[420px]'} border border-line rounded-2xl bg-white p-5 print:border-0 print:p-0 print:max-w-none`}>
           <div className="flex items-center gap-1.5 no-print">
             <button onClick={() => setRange(addDays(from, -len), addDays(to, -len))} aria-label={t('plan.prev')} className="w-9 h-9 rounded-full text-muted text-[18px] hover:bg-bg">‹</button>
             <button onClick={() => setPicker((x) => !x)} aria-expanded={picker} className="flex-1 h-11 rounded-full border border-line bg-bg text-[16px] font-medium flex items-center justify-center gap-2">
@@ -302,7 +314,27 @@ export function CookPlanBody({ compact = false }) {
             <button onClick={() => setRange(addDays(from, len), addDays(to, len))} aria-label={t('plan.next')} className="w-9 h-9 rounded-full text-muted text-[18px] hover:bg-bg">›</button>
           </div>
 
-          <ol className="mt-4 list-none p-0">
+          {/* 手机：一排日期可左右滑，点哪天就看哪天，下面菜谱卡片的 + 加到这一天 */}
+          <div className="lg:hidden print:hidden mt-4">
+            <div className="flex gap-1.5 overflow-x-auto -mx-1 px-1 pb-1">
+              {days.map((d) => {
+                const dt = parse(d), n = entries.filter((e) => e.day === d).length, on = d === activeDay
+                return (
+                  <button key={d} onClick={() => setActive(d)} aria-pressed={on}
+                    className={`shrink-0 w-[52px] py-2 rounded-xl text-center border ${on ? 'bg-ink text-white border-ink' : 'border-line bg-bg'}`}>
+                    <span className={`block text-[11px] ${on ? 'text-white/70' : 'text-muted'}`}>{dt.toLocaleDateString(locale(lang), { weekday: 'short' })}</span>
+                    <span className={`block font-serif text-[20px] leading-tight ${d === today && !on ? 'text-primary' : ''}`}>{dt.getDate()}</span>
+                    <span className={`mx-auto mt-1 block w-1.5 h-1.5 rounded-full ${n ? (on ? 'bg-white' : 'bg-primary') : 'bg-transparent'}`} />
+                  </button>
+                )
+              })}
+            </div>
+            <div className="mt-3 pt-3 border-t border-line min-h-[64px]">
+              <p className="text-[13px] text-muted mb-2">{dLabel(activeDay)}</p>
+              {activeList().length ? miniCards(activeList()) : <p className="text-[14px] text-primary">{t('plan.mobileHint')}</p>}
+            </div>
+          </div>
+          <ol className="mt-4 list-none p-0 hidden lg:block print:block">
             {days.map((d) => {
               const dt = parse(d)
               const list = sorted(entries.filter((e) => e.day === d))
@@ -315,17 +347,7 @@ export function CookPlanBody({ compact = false }) {
                     <div className={`font-serif text-[24px] leading-tight ${d === today ? 'underline underline-offset-4 decoration-2 decoration-primary' : ''}`}>{dt.getDate()}</div>
                   </button>
                   <div className="flex-1 min-w-0 flex flex-col gap-1.5 justify-center">
-                    {list.length > 0 && (
-                      <div className="flex flex-wrap gap-2.5">
-                        {list.map((e) => (
-                          <div key={e.id} draggable onDragStart={(ev) => ev.dataTransfer.setData('text/plain', JSON.stringify({ entry: e.id }))} className="group relative w-[76px] cursor-grab">
-                            <Link to={`/recipes/${e.item.id}`} draggable={false} title={pick(e.item.title)}><PaperCard r={e.item} small /></Link>
-                            <button onClick={() => remove(e)} aria-label={t('plan.remove')} className="absolute -top-2 -right-2 w-6 h-6 rounded-full bg-ink text-white text-[14px] leading-none grid place-items-center opacity-0 group-hover:opacity-100 focus-visible:opacity-100 no-print">×</button>
-                            <button onClick={() => cycleSlot(e)} title={t('plan.changeSlot')} className="mt-1 w-full text-[11px] text-muted hover:text-primary">{t('plan.' + e.slot)}</button>
-                          </div>
-                        ))}
-                      </div>
-                    )}
+                    {list.length > 0 && miniCards(list)}
                     {(!list.length || isActive) && <button onClick={() => setActive(d)} className={`h-[30px] rounded-lg border border-dashed text-[13px] no-print ${isActive ? 'border-primary text-primary' : 'border-[#D9CDBE] text-muted'}`}>
                       {isActive ? t('plan.dropActive') : t('plan.drop')}
                     </button>}
@@ -343,7 +365,7 @@ export function CookPlanBody({ compact = false }) {
             </button>
           </div>
           <button onClick={copyPrev} className="mt-3 text-[13px] text-muted hover:text-ink underline-offset-4 hover:underline no-print">{t('plan.copyPrev').replace('{n}', len)}</button>
-          {msg && <p className="mt-2 text-[14px] text-primary no-print" role="status">{msg}</p>}
+          {msg && <p className="mt-2 text-[14px] text-primary no-print max-lg:fixed max-lg:z-50 max-lg:bottom-6 max-lg:left-1/2 max-lg:-translate-x-1/2 max-lg:m-0 max-lg:whitespace-nowrap max-lg:bg-ink max-lg:text-white max-lg:px-4 max-lg:py-2.5 max-lg:rounded-full max-lg:shadow-lg" role="status">{msg}</p>}
         </aside>
 
         {picker && <RangePicker from={from} to={to} onApply={setRange} onClose={() => setPicker(false)} />}
@@ -360,7 +382,7 @@ export default function CookPlan() {
     <main className="max-w-[1184px] mx-auto px-4 sm:px-12 pt-10 sm:pt-14 pb-24">
       <p className="eyebrow no-print">My Cook Plan</p>
       <h1 className="font-serif font-medium text-[40px] sm:text-[56px] leading-[1.1] mt-2.5 no-print">My Cook Plan</h1>
-      <p className="mt-3 font-serif italic text-[18px] text-muted no-print">{t('plan.sub')}</p>
+      <p className="mt-3 font-serif italic text-[18px] text-muted no-print"><span className="max-lg:hidden">{t('plan.sub')}</span><span className="lg:hidden">{t('plan.subMobile')}</span></p>
       <div className="mt-10"><CookPlanBody /></div>
     </main>
   )
