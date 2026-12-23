@@ -6,6 +6,8 @@ import CategoryEditor from '../components/CategoryEditor.jsx'
 import ContactInbox from '../components/ContactInbox.jsx'
 import ProductImporter from '../components/ProductImporter.jsx'
 import ProductManager from '../components/ProductManager.jsx'
+import ReviewQueue from '../components/ReviewQueue.jsx'
+import IngredientImporter from '../components/IngredientImporter.jsx'
 import { useI18n } from '../lib/i18n.jsx'
 import { useAuth } from '../lib/auth.jsx'
 import { supabase } from '../lib/supabase.js'
@@ -48,8 +50,23 @@ export default function Admin() {
   return (
     <main className="max-w-5xl mx-auto px-4 sm:px-8 py-10 sm:py-16">
       <h1 className="font-serif text-4xl sm:text-5xl">{t('admin.title')}</h1>
+      <nav className="mt-6 flex flex-wrap gap-x-6 gap-y-2 border-b border-line text-[15px]" aria-label="admin">
+        {[['review', '待整理'], ['ingredients', '批量导入食材'], ['messages', t('admin.contact')], ['hero', t('admin.hero')], ['products', t('admin.products')], ['rankings', t('admin.rankings')]].map(([id, label]) => (
+          <a key={id} href={`#/admin#${id}`} onClick={(e) => { e.preventDefault(); document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' }) }} className="py-3 text-muted hover:text-ink">{label}</a>
+        ))}
+      </nav>
 
-      <section id="messages" className="mt-10 scroll-mt-32">
+      <section id="review" className="mt-10 scroll-mt-32">
+        <h2 className="font-serif text-2xl">待整理</h2>
+        <ReviewQueue />
+      </section>
+
+      <section id="ingredients" className="mt-14 scroll-mt-32">
+        <h2 className="font-serif text-2xl">批量导入食材</h2>
+        <IngredientImporter />
+      </section>
+
+      <section id="messages" className="mt-14 scroll-mt-32">
         <h2 className="font-serif text-2xl">{t('admin.contact')}</h2>
         <ContactInbox />
       </section>

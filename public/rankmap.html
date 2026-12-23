@@ -145,6 +145,8 @@
   .lcard { padding: 16px 16px 18px; border-bottom: 1px solid var(--line); border-right: 1px solid var(--line); display: flex; flex-direction: column; gap: 10px; }
   .lcard h3 { font-size: 13px; letter-spacing: .08em; text-transform: uppercase; font-weight: 700; }
   .lcard h3 span { font-weight: 600; letter-spacing: 0; text-transform: none; }
+  .lcard h3 a.glink { color: inherit; text-decoration: none; }
+  .lcard h3 a.glink:hover { color: var(--primary); }
   .lcard ul { list-style: none; font-size: 13px; line-height: 1.75; }
   .lcard li { cursor: pointer; }
   .lcard li::before { content: '•'; margin-right: 6px; color: var(--muted); }
@@ -1322,7 +1324,7 @@ function renderList() {
     const lis = g.kids.map(k => k[3]
       ? `<li class="grp" data-g="${id}" data-i="${k[3][0][2]}" data-z="${k[3][0][0]}" data-s="${k[0]}">${listName(k[1], k[0])}<ul class="l3">${k[3].map(x => `<li class="sx" data-g="${id}" data-i="${x[2]}" data-z="${x[0]}" data-s="${k[0]}" title="${x[1]} | ${x[0]}">${listName(x[1], x[0])}</li>`).join('')}</ul></li>`
       : `<li data-g="${id}" data-i="${k[2]}" data-z="${k[0]}">${listName(k[1], k[0])}</li>`).join('')
-    html += `<section class="lcard"><h3>${g.en ? `${g.en} / ` : ""}<span>${g.zh}</span></h3><ul>${lis}</ul></section>`
+    html += `<section class="lcard"><h3>${g.slug ? `<a class="glink" data-slug="${g.slug}" href="#">` : ""}${g.en ? `${g.en} / ` : ""}<span>${g.zh}</span>${g.slug ? " →</a>" : ""}</h3><ul>${lis}</ul></section>`
   }
   altEl.innerHTML = html + '</div></div>'
 }
@@ -1338,6 +1340,13 @@ function setView(v) {
 }
 document.querySelectorAll('#views button').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); setView(b.dataset.v) }))
 altEl.addEventListener('click', e => {
+  const gl = e.target.closest('[data-slug]')
+  if (gl) { // 点类别标题 → 打开这个类别的子类别页
+    e.preventDefault(); e.stopPropagation()
+    if (EMBED) window.parent.postMessage({ type: 'rank-open', slug: gl.dataset.slug }, '*')
+    else location.href = `./#/products/c/${gl.dataset.slug}`
+    return
+  }
   const mo = e.target.closest('[data-more]')
   if (mo) { e.stopPropagation(); const g = MAPS[mode].find(x => x.id === mo.dataset.more); showMore({ x: e.clientX, data: { ...g, kids: [null, null, null, null, null, null, null].concat(leaves(g).map(x => x.item)) } }); return }
   const t = e.target.closest('[data-i]'); if (!t) { hideCard(); return }

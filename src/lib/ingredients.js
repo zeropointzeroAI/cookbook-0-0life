@@ -22,26 +22,42 @@ export function parseLine(raw) {
 
 // —— 2. 食材库（175 种左右，一次取完放内存）——
 let cache = null
+const COLS = 'id, name_key, name, description, image_url, merged_into'
 export function loadIngredientIndex() {
   if (!supabase) return Promise.resolve({ list: [], byId: new Map() })
   if (!cache) {
-    cache = supabase.from('ingredients').select('id, name_key, name, description, image_url, merged_into')
+    // 先带上别名 / 过敏原（0011 之后才有）；还没跑 0011 时退回旧字段
+    cache = supabase.from('ingredients').select(`${COLS}, aliases, allergens`)
+      .then((r) => (r.error ? supabase.from('ingredients').select(COLS) : r))
       .then(({ data, error }) => {
         if (error) throw error
         const byId = new Map(data.map((i) => [i.id, i]))
+        const isHan = (w) => HAN.test(w) || /[가-힣]/.test(w)
         const list = data
           .map((i) => ({ ...i, target: i.merged_into && byId.get(i.merged_into) ? i.merged_into : i.id }))
           .flatMap((i) => [
             i.name_key && { key: i.name_key.toLowerCase(), id: i.target, han: false },
-            ...['en', 'zh', 'ko'].map((l) => i.name?.[l] && { key: String(i.name[l]).toLowerCase(), id: i.target, han: HAN.test(i.name[l]) || /[가-힣]/.test(i.name[l]) }),
+            ...['en', 'zh', 'ko'].map((l) => i.name?.[l] && { key: String(i.name[l]).toLowerCase(), id: i.target, han: isHan(i.name[l]) }),
+            ...(i.aliases ?? []).map((a) => a && { key: String(a).toLowerCase(), id: i.target, han: isHan(a) }),
           ])
           .filter((x) => x && x.key.length >= (x.han ? 1 : 2))
+          // 长的先匹配：「unsweetened almond milk」先认成杏仁奶，不会只认出 milk
           .sort((a, b) => b.key.length - a.key.length)
         return { list, byId }
       })
       .catch((e) => { cache = null; throw e })
   }
   return cache
+}
+export function resetIngredientIndex() { cache = null }
+
+// 一行食材（字符串或对象）里认出的食材 id（去重）
+export function lineIngredientIds(line, index) {
+  if (!line || (typeof line === 'object' && line.group)) return []
+  const r = parseLine(line)
+  const ids = new Set()
+  for (const t of [r.en, r.zh, r.ko]) for (const seg of segment(t, index)) if (seg.id) ids.add(seg.id)
+  return [...ids]
 }
 
 // —— 3. 在一段文字里找出所有食材词，切成片段（只给食材词本身加下划线）——

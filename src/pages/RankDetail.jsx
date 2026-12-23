@@ -12,6 +12,22 @@ const Pixel = ({ icon, size = 56 }) => icon
   ? <img src={spriteURL(icon.split(',')[0])} alt="" width={size} height={size} style={{ imageRendering: 'pixelated' }} />
   : null
 
+// 圆形食材格：照片 → 像素图标；下面是名字和英文名
+function Tile({ n }) {
+  const { pick, lang } = useI18n()
+  return (
+    <Link to={`/products/c/${n.slug}`} className="group flex flex-col items-center gap-2 text-center">
+      <span className="w-24 h-24 sm:w-28 sm:h-28 rounded-full overflow-hidden bg-[#F3F2EF] border border-line grid place-items-center transition-transform group-hover:scale-[1.04]">
+        {n.image_url ? <img src={imgUrl(n.image_url)} alt="" loading="lazy" className="w-full h-full object-cover" /> : <Pixel icon={n.icon} size={48} />}
+      </span>
+      <span className="text-[15px] font-medium leading-tight">{pick(n.name)}</span>
+      {lang !== 'en' && n.name?.en && <span className="-mt-1.5 text-[13px] text-muted leading-tight">{n.name.en}</span>}
+    </Link>
+  )
+}
+
+const ALLERGEN = { egg: ['蛋', 'Egg', '달걀'], dairy: ['奶', 'Dairy', '유제품'], nuts: ['坚果', 'Tree nuts', '견과류'], peanut: ['花生', 'Peanut', '땅콩'], gluten: ['麸质', 'Gluten', '글루텐'], soy: ['大豆', 'Soy', '대두'], fish: ['鱼', 'Fish', '생선'], shellfish: ['虾蟹贝', 'Shellfish', '갑각류·조개'], meat: ['肉', 'Meat', '고기'], honey: ['蜂蜜', 'Honey', '꿀'], sesame: ['芝麻', 'Sesame', '참깨'] }
+
 // 排行里的一张产品卡：右上角是名次
 function RankCard({ product, n }) {
   const { pick } = useI18n()
@@ -111,6 +127,7 @@ export default function RankDetail() {
   const { isAdmin } = useAuth()
   const [tick, setTick] = useState(0)
   const [editing, setEditing] = useState(false)
+  const [tab, setTab] = useState('all')
   const d = useAsync(() => getRankNode(slug), [slug, tick])
   const node = d.data?.node
   const ing = useAsync(() => (node?.ingredient_id ? getIngredient(node.ingredient_id) : Promise.resolve(null)), [node?.ingredient_id, tick])
@@ -119,7 +136,12 @@ export default function RankDetail() {
 
   if (d.loading && !d.data) return <main className="max-w-5xl mx-auto px-4 py-16 text-muted">{t('common.loading')}</main>
   if (!node) return <main className="max-w-5xl mx-auto px-4 py-16"><p className="card p-6">{t('rank.notFound')}</p></main>
-  const { path, children } = d.data
+  const { path, children, grand = [], rankings: inRankings = [] } = d.data
+  const groups = children.map((c) => ({ ...c, items: grand.filter((g) => g.parent_id === c.id) }))
+  const grouped = groups.some((g) => g.items.length)
+  const ingInfo = ing.data?.ingredient
+  const L = lang === 'en' ? 1 : lang === 'ko' ? 2 : 0
+  const parent = path[path.length - 1]
   const ranking = [...(ing.data?.ranking ?? [])].filter((r) => r.product.status !== 'draft' || isAdmin).sort((a, b) => a.position - b.position)
   // 照片：自己的照片 → 食材库的照片 → 用品类用第一名产品的图 → 像素图标
   const photo = node.image_url || ing.data?.ingredient?.image_url || (node.domain !== 'food' && ranking[0]?.product.cover_url) || null
@@ -136,15 +158,24 @@ export default function RankDetail() {
         ))}
       </nav>
 
-      <div className="mt-6 flex flex-col sm:flex-row sm:items-center gap-5 sm:gap-8">
-        <span className="w-32 h-32 sm:w-44 sm:h-44 shrink-0 rounded-full overflow-hidden bg-[#F3F2EF] border border-line grid place-items-center">
-          {photo ? <img src={imgUrl(photo)} alt="" className="w-full h-full object-cover" /> : <Pixel icon={node.icon} size={72} />}
+      <div className="mt-6 flex flex-col sm:flex-row sm:items-center gap-5 sm:gap-10">
+        <span className="w-36 h-36 sm:w-56 sm:h-56 shrink-0 rounded-full overflow-hidden bg-[#F3F2EF] border border-line grid place-items-center">
+          {photo ? <img src={imgUrl(photo)} alt="" className="w-full h-full object-cover" /> : <Pixel icon={node.icon} size={88} />}
         </span>
         <div className="min-w-0">
-          <h1 className="font-serif text-[40px] sm:text-[56px] leading-none">{pick(node.name)}</h1>
-          {en && <p className="mt-2 text-muted text-lg">{en}</p>}
-          {blurb && <p className="mt-4 text-[17px] leading-relaxed text-ink/80 max-w-2xl">{blurb}</p>}
-          {isAdmin && <button onClick={() => setEditing((x) => !x)} className="mt-4 min-h-10 px-4 rounded-lg border border-primary/60 bg-card hover:bg-white text-[15px]">{editing ? t('ra.done') : t('hub.edit')}</button>}
+          <p className="eyebrow">{leaf && parent && path.length > 1 ? `${parent.name?.en ?? ''}${parent.name?.en && lang !== 'en' ? ' · ' : ''}${lang !== 'en' ? pick(parent.name) : ''}` : node.name?.en}</p>
+          <h1 className="font-serif text-[44px] sm:text-[60px] leading-none mt-2">{pick(node.name)}</h1>
+          {leaf && <p className="mt-3 text-muted text-lg">{[node.name?.en, lang !== 'ko' && node.name?.ko].filter((x) => x && x !== pick(node.name)).join(' · ')}</p>}
+          {blurb && <p className={`mt-4 leading-relaxed text-ink/80 max-w-2xl ${leaf ? 'text-[17px]' : 'font-serif italic text-[18px] text-muted'}`}>{blurb}</p>}
+          {leaf && ingInfo && (ingInfo.allergens || ingInfo.aliases?.length > 0) && (
+            <div className="mt-5 flex flex-wrap gap-2 text-[14px]">
+              {ingInfo.allergens && (ingInfo.allergens.length
+                ? ingInfo.allergens.map((a) => <span key={a} className="h-8 px-3 rounded-full bg-[#F6E3D3] text-[#8E3F22] inline-flex items-center">{t('ing.contains')} {ALLERGEN[a]?.[L] ?? a}</span>)
+                : <span className="h-8 px-3 rounded-full bg-[#E4EADB] text-[#3F5A2E] inline-flex items-center">✓ {t('ing.noAllergen')}</span>)}
+              {ingInfo.aliases?.length > 0 && <span className="h-8 px-3 rounded-full border border-line text-muted inline-flex items-center">{t('ing.aliases')}：{ingInfo.aliases.slice(0, 4).join(' · ')}</span>}
+            </div>
+          )}
+          {isAdmin && <button onClick={() => setEditing((x) => !x)} className="mt-5 min-h-10 px-4 rounded-lg border border-primary/60 bg-card hover:bg-white text-[15px]">{editing ? t('ra.done') : t('hub.edit')}</button>}
         </div>
       </div>
 
@@ -154,20 +185,34 @@ export default function RankDetail() {
 
       {children.length > 0 && (
         <section className="mt-12">
-          <h2 className="font-serif text-3xl">{t('rank.inside')}</h2>
-          <ul className="mt-5 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
-            {children.map((c) => (
-              <li key={c.id}>
-                <Link to={`/products/c/${c.slug}`} className="card flex items-center gap-3 px-4 py-3 hover:border-ink">
-                  <Pixel icon={c.icon} size={32} />
-                  <span className="min-w-0 leading-snug">
-                    <span className="block font-medium truncate">{pick(c.name)}</span>
-                    {lang !== 'en' && <span className="block text-sm text-muted truncate">{c.name?.en}</span>}
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
+          {grouped && (
+            <nav className="flex flex-wrap gap-2" aria-label={t('rank.inside')}>
+              {[{ id: 'all', name: null }, ...groups.filter((g) => g.items.length)].map((g) => (
+                <button key={g.id} onClick={() => setTab(g.id)} aria-pressed={tab === g.id}
+                  className={`h-10 px-4 rounded-full border text-[15px] ${tab === g.id ? 'bg-ink text-white border-ink' : 'bg-card border-line'}`}>{g.name ? pick(g.name) : t('cat.all')}</button>
+              ))}
+            </nav>
+          )}
+          {grouped ? groups.filter((g) => g.items.length && (tab === 'all' || tab === g.id)).map((g) => (
+            <div key={g.id} className="mt-12">
+              <div className="flex items-baseline gap-3 border-b border-line pb-3">
+                <h2 className="font-serif text-[28px]"><Link to={`/products/c/${g.slug}`} className="hover:text-primary">{pick(g.name)}</Link></h2>
+                {lang !== 'en' && <span className="text-sm text-muted">{g.name?.en}</span>}
+              </div>
+              <div className="mt-7 grid grid-cols-[repeat(auto-fill,minmax(112px,1fr))] gap-x-4 gap-y-8">
+                {g.items.map((n) => <Tile key={n.id} n={n} />)}
+              </div>
+            </div>
+          )) : (
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(112px,1fr))] gap-x-4 gap-y-8">
+              {children.map((n) => <Tile key={n.id} n={n} />)}
+            </div>
+          )}
+          {grouped && tab === 'all' && groups.some((g) => !g.items.length) && (
+            <div className="mt-12 grid grid-cols-[repeat(auto-fill,minmax(112px,1fr))] gap-x-4 gap-y-8 border-t border-line pt-8">
+              {groups.filter((g) => !g.items.length).map((n) => <Tile key={n.id} n={n} />)}
+            </div>
+          )}
         </section>
       )}
 
@@ -194,6 +239,21 @@ export default function RankDetail() {
             </section>
           ) : null}
         </>
+      )}
+
+      {inRankings.length > 0 && (
+        <section className="mt-14">
+          <h2 className="font-serif text-3xl border-b border-line pb-3">{leaf ? t('ing.inRankings') : t('ing.relatedRankings')}</h2>
+          <ul>
+            {inRankings.map((r) => (
+              <li key={r.id}>
+                <Link to={`/products/top/${r.id}`} className="flex justify-between gap-4 py-4 border-b border-line text-[17px] hover:text-primary">
+                  <span>{pick(r.title)}</span><span className="text-muted">{r.rank ? `#${r.rank} ` : ''}→</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
     </main>
   )

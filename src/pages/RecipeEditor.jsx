@@ -5,6 +5,7 @@ import { useAuth } from '../lib/auth.jsx'
 import { useI18n, LANGS } from '../lib/i18n.jsx'
 import { getItem, listCategories, listTags, setItemTags, uploadImage, imgUrl } from '../lib/api.js'
 import { suggestDietTags, mealTagFromCategory } from '../lib/tagSuggest.js'
+import { loadIngredientIndex, lineIngredientIds } from '../lib/ingredients.js'
 import { parseLine } from '../lib/ingredients.js'
 import { parsePasted, importFromUrl, imageFile } from '../lib/recipeImport.js'
 import { parseVideo } from '../lib/video.js'
@@ -225,7 +226,13 @@ export default function RecipeEditor() {
     setBusy('')
   }
 
-  const suggested = useMemo(() => suggestDietTags(ings.filter((x) => !x.isGroup && !x.group).map((x) => ({ name: x.name }))), [ings])
+  const [ingIndex, setIngIndex] = useState(null)
+  useEffect(() => { loadIngredientIndex().then(setIngIndex).catch(() => {}) }, [])
+  // 饮食标签按食材自动识别（关键词 + 食材库里标的过敏原），保存时自动打上
+  const suggested = useMemo(() => {
+    const lines = ings.filter((x) => !x.isGroup && !x.group).map((x) => ({ name: x.name }))
+    return suggestDietTags(lines, ingIndex, ingIndex ? lines.map((l) => lineIngredientIds(l, ingIndex)) : null)
+  }, [ings, ingIndex])
 
   async function save(nextStatus) {
     setMsg(null)
@@ -267,7 +274,11 @@ export default function RecipeEditor() {
       const ns = allCats.find((c) => c.slug === 'no-sugar')
       const catIds = !ns || !allTags.length ? cats : tags.includes('no-sugar') ? [...new Set([...cats, ns.id])] : cats.filter((c) => c !== ns.id)
       await supabase.from('item_categories').delete().eq('item_id', itemId)
-      if (allTags.length) await setItemTags(itemId, allTags.filter((g) => tags.includes(g.slug)).map((g) => g.id))
+      if (allTags.length) {
+        const keep = tags.filter((slug) => allTags.find((g) => g.slug === slug)?.kind !== 'diet')
+        const final = [...new Set([...keep, ...suggested])]
+        await setItemTags(itemId, allTags.filter((g) => final.includes(g.slug)).map((g) => g.id))
+      }
       if (catIds.length) {
         const { error: cErr } = await supabase.from('item_categories').insert(catIds.map((c) => ({ item_id: itemId, category_id: c })))
         if (cErr) throw cErr
@@ -551,35 +562,30 @@ export default function RecipeEditor() {
   )
 }
 
-// 标签选择：按「用餐场景 / 饮食 / 其他」分组；饮食标签按用料给出建议，点一下加上
+// 标签：用餐场景（早餐 / 正餐 / 点心 / 饮品）手动选；饮食标签按食材自动识别，只显示不用点
 function TagPicker({ allTags, tags, setTags, suggested }) {
   const { t, pick } = useI18n()
   const toggle = (slug) => setTags((x) => (x.includes(slug) ? x.filter((s) => s !== slug) : [...x, slug]))
-  const todo = suggested.filter((s) => !tags.includes(s) && allTags.some((g) => g.slug === s))
-  const name = (slug) => pick(allTags.find((g) => g.slug === slug)?.name)
+  const diet = allTags.filter((g) => g.kind === 'diet' && suggested.includes(g.slug))
   return (
     <div className="grid gap-3">
       <span className="text-sm font-medium">{t('tags.title')}</span>
-      {['meal', 'diet', 'other'].map((kind) => (
-        <div key={kind} className="flex flex-wrap items-center gap-2">
-          <span className="text-[13px] text-muted w-16 shrink-0">{t(`tags.${kind}`)}</span>
-          {allTags.filter((g) => g.kind === kind).map((g) => {
-            const on = tags.includes(g.slug)
-            return (
-              <button key={g.id} type="button" onClick={() => toggle(g.slug)} aria-pressed={on}
-                className={`min-h-9 px-3 rounded-full border text-sm ${on ? 'bg-primary text-white border-primary' : 'border-line bg-card'}`}>#{pick(g.name)}</button>
-            )
-          })}
-        </div>
-      ))}
-      {todo.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2 rounded-lg bg-primary/5 border border-primary/30 px-3 py-2 text-sm">
-          <span>{t('tags.suggest')}</span>
-          {todo.map((s) => <button key={s} type="button" className="text-primary underline" onClick={() => toggle(s)}>#{name(s)}</button>)}
-          <button type="button" className="ml-auto btn-outline min-h-9 text-sm" onClick={() => setTags((x) => [...new Set([...x, ...todo])])}>{t('tags.addAll')}</button>
-          <span className="w-full text-[12px] text-muted">{t('tags.suggestNote')}</span>
-        </div>
-      )}
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-[13px] text-muted w-16 shrink-0">{t('tags.meal')}</span>
+        {allTags.filter((g) => g.kind === 'meal').map((g) => {
+          const on = tags.includes(g.slug)
+          return (
+            <button key={g.id} type="button" onClick={() => toggle(g.slug)} aria-pressed={on}
+              className={`min-h-9 px-3 rounded-full border text-sm ${on ? 'bg-primary text-white border-primary' : 'border-line bg-card'}`}>#{pick(g.name)}</button>
+          )
+        })}
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-[13px] text-muted w-16 shrink-0">{t('tags.diet')}</span>
+        {diet.length ? diet.map((g) => <span key={g.id} className="min-h-9 px-3 rounded-full bg-[#E4EADB] text-[#3F5A2E] text-sm inline-flex items-center">#{pick(g.name)}</span>)
+          : <span className="text-sm text-muted">—</span>}
+        <span className="w-full text-[12px] text-muted">{t('tags.auto')}</span>
+      </div>
     </div>
   )
 }
