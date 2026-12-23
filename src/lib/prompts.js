@@ -154,3 +154,36 @@ ${name ? `产品名称：${name}` : ''}
 只输出一段 JSON，不要任何解释：
 {"title": {"zh": "", "en": "", "ko": ""}, "brand": "", "package": "", "price": null, "image": "", "summary": {"zh": "", "en": "", "ko": ""}}`
 }
+
+// 添加菜谱：用户写想做的菜名，或贴一个菜谱网址 / 视频网址 → 生成给 AI 的提示词
+export function recipeCreatePrompt(input) {
+  const s = String(input || '').trim()
+  const isUrl = /^https?:\/\//i.test(s)
+  const isVideo = /youtube\.com|youtu\.be|bilibili\.com|vimeo\.com/i.test(s)
+  const task = !s
+    ? '请推荐一道适合在家做的 0 糖、0 添加的家常菜，并写成完整菜谱。'
+    : isUrl
+      ? `请打开这个${isVideo ? '视频' : '网页'}，把里面的菜谱整理成完整菜谱：\n${s}\n如果打不开，请告诉我，不要编造。${isVideo ? '\n这是视频：请在 "video" 里填这个网址，并给每个步骤填 "start" / "end"（这一步在视频里的开始、结束秒数，整数）；看不出来就填 null。' : ''}`
+      : `我想做：「${s}」。请写一道这道菜的完整家常菜谱。`
+  return `你在帮 0.0_Cook（0 糖、0 添加、0 难度的健康菜谱网站）整理菜谱。
+${task}
+
+${RECIPE_RULES}
+- 步骤写清楚火候和时间，每一步一件事，5–10 步为宜。
+- summary 用 1–2 句话说这道菜的特点。
+
+格式：
+{
+  "title":   {"zh": "", "en": "", "ko": ""},
+  "summary": {"zh": "", "en": "", "ko": ""},
+  "minutes": 20, "difficulty": "easy", "servings": 2,
+  "cuisine": "korean", "categories": ["korean"], "tags": ["main"],
+  "video": "",
+  "ingredients": [
+    {"amount": "300", "unit": "g", "name": {"zh": "", "en": "", "ko": ""}}
+  ],
+  "steps": [
+    {"text": {"zh": "", "en": "", "ko": ""}, "start": null, "end": null}
+  ]
+}`
+}
