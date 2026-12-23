@@ -418,7 +418,7 @@ export default function RankDetail() {
             </div>
           )}
           <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2">
-            {canEdit && <button onClick={() => setEditing((x) => (x === 'info' ? null : 'info'))} className="min-h-10 px-4 rounded-lg border border-primary/60 bg-card hover:bg-white text-[15px] inline-flex items-center gap-2"><PencilIcon />{editing === 'info' ? t('ra.done') : leaf ? t('wiki.edit') : t('hub.edit')}</button>}
+            {canEdit && <button onClick={() => setEditing((x) => (x === 'info' ? null : 'info'))} className="min-h-10 px-4 rounded-lg border border-primary/60 bg-card hover:bg-white text-[15px] inline-flex items-center gap-2"><PencilIcon />{editing === 'info' ? (leaf ? t('wiki.close') : t('ra.done')) : leaf ? t('wiki.edit') : t('hub.edit')}</button>}
             {!user && leaf && <Link to="/login" className="min-h-10 px-4 rounded-lg border border-line bg-card hover:bg-white text-[15px] inline-flex items-center gap-2"><PencilIcon />{t('wiki.login')}</Link>}
             {leaf && <EditLog nodeId={node.id} tick={tick} onReverted={() => setTick((x) => x + 1)} />}
           </div>

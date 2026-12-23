@@ -400,7 +400,7 @@ export default function RecipeEditor() {
 
       {detail && <>
       {/* 语言切换：所有文字框都显示当前选的语言 */}
-      <div className="sticky top-[64px] z-20 -mx-4 sm:mx-0 mt-6 px-4 sm:px-4 py-3 bg-bg/95 backdrop-blur border-y sm:border sm:rounded-xl border-line flex flex-wrap items-center gap-2">
+      <div className="sticky top-[76px] sm:top-[100px] z-30 -mx-4 sm:mx-0 mt-6 px-4 sm:px-4 py-3 bg-bg/95 backdrop-blur border-y sm:border sm:rounded-xl border-line flex flex-wrap items-center gap-2">
         <span className="text-sm text-muted mr-1">{t('editor.writingIn')}</span>
         {['zh', 'en', 'ko'].map((l) => (
           <button key={l} type="button" onClick={() => setLang(l)}
