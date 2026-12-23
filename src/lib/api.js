@@ -323,6 +323,21 @@ export async function updateRankNode(id, patch) {
   return run(supabase.from('ranking_nodes').update(patch).eq('id', id))
 }
 
+// Wiki：登录用户编辑食材页（照片 / 简介 / 怎么用 / 怎么挑 / 怎么保存），每次都留记录
+export async function wikiEditNode(id, { image_url, blurb, tips }) {
+  const { error } = await supabase.rpc('wiki_edit_node', { _id: id, _image: image_url || '', _blurb: blurb || {}, _tips: tips || {} })
+  if (error) throw error
+}
+export async function getNodeEditLog(nodeId) {
+  const { data, error } = await supabase.rpc('node_edit_log', { _node: nodeId })
+  if (error) return [] // 还没跑 0015 时不报错
+  return data || []
+}
+export async function revertNodeEdit(editId) {
+  const { error } = await supabase.rpc('wiki_revert_edit', { _edit: editId })
+  if (error) throw error
+}
+
 // 管理员：保存一个食材的商品排行（顺序 = 名次）
 export async function saveIngredientRanking(ingredientId, productIds) {
   const { error: e1 } = await supabase.from('ingredient_products').delete().eq('ingredient_id', ingredientId).not('product_id', 'in', `(${productIds.length ? productIds.join(',') : '00000000-0000-0000-0000-000000000000'})`)
