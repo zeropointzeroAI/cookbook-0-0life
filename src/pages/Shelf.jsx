@@ -79,7 +79,7 @@ export default function Shelf() {
         el.className = 'shelf-card'; el.tabIndex = 0; el.dataset.id = r.id
         el.setAttribute('aria-label', pick(r.title))
         const cover = imgUrl(r.cover_url)
-        el.innerHTML = `<div class="paper"><div class="frame"><span class="mark">0.0LIFE</span>${cover ? `<img src="${esc(cover)}" alt="" draggable="false">` : '<span class="noimg"></span>'}<h3 class="zh">${esc(pick(r.title))}</h3><p class="ft"><span>No. ${String(i + 1).padStart(2, '0')}</span>${r.recipe?.minutes ? `<span>${r.recipe.minutes} min</span>` : ''}</p></div><i class="sheen"></i></div>`
+        el.innerHTML = `<div class="paper"><div class="frame"><span class="mark">0.0_Cook</span>${cover ? `<img src="${esc(cover)}" alt="" draggable="false">` : '<span class="noimg"></span>'}<h3 class="zh">${esc(pick(r.title))}</h3><p class="ft"><span>No. ${String(i + 1).padStart(2, '0')}</span>${r.recipe?.minutes ? `<span>${r.recipe.minutes} min</span>` : ''}</p></div><i class="sheen"></i></div>`
         app.appendChild(el)
         P[r.id] = { el, paper: el.firstChild, x: 0, y: 0, r: 0, s: 1, vx: 0, vy: 0, vr: 0, vs: 0, tx: 0, ty: 0, tr: 0, ts: 1, ax: 0, ay: 0, hx: 0, hy: 0, drag: false, init: false }
       })

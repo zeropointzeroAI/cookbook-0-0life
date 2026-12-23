@@ -8,7 +8,7 @@ import { VerifiedIcon, StarIcon } from './Icons.jsx'
 // 作者署名：有新站账号用账号资料，否则用迁移来的 byline
 export function Byline({ item, small }) {
   const { t } = useI18n()
-  const name = item.author?.display_name || item.byline?.name || '0.0LIFE'
+  const name = item.author?.display_name || item.byline?.name || '0.0_Cook'
   const avatar = imgUrl(item.author?.avatar_url || item.byline?.avatar_url)
   const verified = item.byline?.verified ?? !item.author
   const size = small ? 'w-7 h-7 text-[11px]' : 'w-9 h-9 text-xs'
