@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { useI18n } from '../lib/i18n.jsx'
 import { useAuth } from '../lib/auth.jsx'
 import { useAsync } from '../lib/useAsync.js'
-import { listPlan, addPlanEntry, updatePlanEntry, deletePlanEntry, copyPlan, ymd, listPlanChecks, setPlanCheck, listItems, listUserBookmarks, listUserRecipes, getItem, imgUrl } from '../lib/api.js'
+import { listPlan, addPlanEntry, updatePlanEntry, deletePlanEntry, copyPlan, ymd, listShoppingLists, saveShoppingList, updateShoppingList, deleteShoppingList, listItems, listUserBookmarks, listUserRecipes, getItem, imgUrl } from '../lib/api.js'
 import { loadIngredientIndex, parseLine, segment } from '../lib/ingredients.js'
 import { toBase, parseAmount } from '../lib/cost.js'
 import { CalendarPlusIcon } from '../components/Icons.jsx'
@@ -197,42 +197,107 @@ const fmtQty = (x, t) => {
   return parts.join(' + ')
 }
 
-function ShoppingList({ entries, from, to }) {
-  const { t, lang } = useI18n()
-  const idx = useAsync(() => loadIngredientIndex(), [])
-  const [checks, setChecks] = useState(new Set())
-  useEffect(() => { listPlanChecks().then(setChecks) }, [])
-  const items = useMemo(() => buildShopping(entries, idx.data, lang), [entries, idx.data, lang])
-  const ck = (k) => `${from}_${to}:${k}`
-  const toggle = (k) => {
-    const on = !checks.has(ck(k))
-    setChecks((s) => { const n = new Set(s); on ? n.add(ck(k)) : n.delete(ck(k)); return n })
-    setPlanCheck(ck(k), on).catch(() => {})
+// 保存清单的弹窗：默认名字是日期范围，可以改
+function SaveListDialog({ defaultName, count, onSave, onClose }) {
+  const { t } = useI18n()
+  const [name, setName] = useState(defaultName)
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  useEffect(() => { const k = (e) => e.key === 'Escape' && onClose(); window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k) }, [onClose])
+  const submit = async (e) => {
+    e.preventDefault()
+    if (!name.trim()) { setErr(t('plan.nameEmpty')); return }
+    setBusy(true); setErr('')
+    try { await onSave(name.trim().slice(0, 80)) } catch (x) { setErr(x.message); setBusy(false) }
   }
-  if (!entries.length) return null
-  const left = items.filter((x) => !checks.has(ck(x.key))).length
   return (
-    <section className="mt-12 plan-shopping">
-      <div className="flex items-end justify-between gap-4">
-        <h2 className="font-serif text-[30px] sm:text-[38px] leading-tight">{t('plan.shopping')}</h2>
-        <p className="text-[14px] text-muted no-print">{t('plan.left').replace('{n}', left).replace('{all}', items.length)}</p>
-      </div>
-      <p className="mt-1 text-[14px] text-muted no-print">{t('plan.shoppingHint')}</p>
-      <ul className="mt-4 card divide-y divide-line">
-        {items.map((x) => {
-          const done = checks.has(ck(x.key))
+    <div className="fixed inset-0 z-50 bg-ink/40 grid place-items-center p-4 no-print" onClick={onClose}>
+      <form onSubmit={submit} onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-labelledby="save-list-title"
+        className="w-full max-w-md bg-bg rounded-2xl shadow-2xl p-6 grid gap-4">
+        <div>
+          <p id="save-list-title" className="font-serif text-[24px]">{t('plan.saveTitle')}</p>
+          <p className="mt-1 text-[14px] text-muted">{t('plan.saveHint').replace('{n}', count)}</p>
+        </div>
+        <label className="grid gap-1.5">
+          <span className="text-[14px] text-muted">{t('plan.listName')}</span>
+          <input autoFocus value={name} onChange={(e) => { setName(e.target.value); setErr('') }} onFocus={(e) => e.target.select()} maxLength={80}
+            aria-describedby="save-list-err" className="h-12 rounded-lg border border-line bg-white px-4 text-[16px]" />
+          <span id="save-list-err" aria-live="polite" className="text-[13px] text-[#A32D2D] min-h-[1em]">{err}</span>
+        </label>
+        <div className="flex justify-end gap-2">
+          <button type="button" onClick={onClose} className="h-11 px-5 rounded-lg border border-line bg-white text-[15px]">{t('plan.cancel')}</button>
+          <button type="submit" disabled={busy} className="h-11 px-5 rounded-lg bg-primary text-white text-[15px] font-medium disabled:opacity-60">{busy ? t('common.loading') : t('plan.saveAndMake')}</button>
+        </div>
+      </form>
+    </div>
+  )
+}
+
+// 保存过的购物清单：上面一排清单名，点开看内容、打勾、改名、删除
+function SavedLists({ lists, openId, onOpen, onChange }) {
+  const { t, lang } = useI18n()
+  const list = lists.find((x) => x.id === openId)
+  if (!lists.length) return null
+  const toggle = async (key) => {
+    const set = new Set(list.checked || [])
+    set.has(key) ? set.delete(key) : set.add(key)
+    const checked = [...set]
+    onChange({ ...list, checked }, true)
+    updateShoppingList(list.id, { checked }).catch(() => {})
+  }
+  const rename = async () => {
+    const name = window.prompt(t('plan.listName'), list.name)
+    if (!name || !name.trim() || name.trim() === list.name) return
+    await updateShoppingList(list.id, { name: name.trim().slice(0, 80) }); onChange({ ...list, name: name.trim().slice(0, 80) }, true)
+  }
+  const remove = async () => {
+    if (!window.confirm(t('plan.deleteAsk').replace('{name}', list.name))) return
+    await deleteShoppingList(list.id); onChange({ id: list.id, deleted: true })
+  }
+  const fmtDate = (s) => new Date(s).toLocaleDateString(locale(lang), { month: 'short', day: 'numeric' })
+  return (
+    <section className="mt-14 plan-shopping">
+      <h2 className="font-serif text-[30px] sm:text-[38px] leading-tight no-print">{t('plan.myLists')}</h2>
+      <div className="mt-4 flex gap-2 overflow-x-auto pb-1 no-print">
+        {lists.map((l) => {
+          const on = l.id === openId, done = (l.checked || []).length, all = (l.items || []).length
           return (
-            <li key={x.key} className="flex items-center gap-3 px-4 py-3">
-              <input type="checkbox" checked={done} onChange={() => toggle(x.key)} className="w-5 h-5 accent-[#C9532F] shrink-0" aria-label={x.label} />
-              <span className={`flex-1 min-w-0 text-[16px] ${done ? 'line-through text-muted' : ''}`}>
-                {x.id ? <a href={`${import.meta.env.BASE_URL}#/ingredients/${x.id}`} target="_blank" rel="noopener" className="hover:text-primary">{x.label}</a> : x.label}
-                {x.recipes.size > 1 && <span className="ml-2 text-[12px] text-muted">· {t('plan.inN').replace('{n}', x.recipes.size)}</span>}
-              </span>
-              <span className={`font-mono text-[14px] tabular-nums whitespace-nowrap ${done ? 'text-muted' : ''}`}>{fmtQty(x, t)}</span>
-            </li>
+            <button key={l.id} onClick={() => onOpen(on ? null : l.id)} aria-pressed={on}
+              className={`shrink-0 text-left rounded-xl border px-4 py-2.5 ${on ? 'bg-ink text-white border-ink' : 'bg-white border-line hover:border-ink/40'}`}>
+              <span className="block text-[15px] max-w-[220px] truncate">{l.name}</span>
+              <span className={`block text-[12px] ${on ? 'text-white/70' : 'text-muted'}`}>{fmtDate(l.created_at)} · {done}/{all}</span>
+            </button>
           )
         })}
-      </ul>
+      </div>
+      {list && (
+        <div className="mt-6">
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <h3 className="font-serif text-[26px] leading-tight">{list.name}</h3>
+            <div className="flex items-center gap-1 no-print">
+              <span className="text-[14px] text-muted mr-2">{t('plan.left').replace('{n}', list.items.length - (list.checked || []).length).replace('{all}', list.items.length)}</span>
+              <button onClick={rename} className="icon-btn" aria-label={t('plan.rename')} data-tip={t('plan.rename')}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M4 20h4L19 9l-4-4L4 16z" /><path d="m13.5 6.5 4 4" /></svg></button>
+              <button onClick={() => window.print()} className="icon-btn" aria-label={t('plan.print')} data-tip={t('plan.print')}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden><path d="M7 9V3h10v6M7 17H4v-7h16v7h-3M7 14h10v7H7z" /></svg></button>
+              <button onClick={remove} className="icon-btn" aria-label={t('plan.deleteList')} data-tip={t('plan.deleteList')}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round" aria-hidden><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg></button>
+            </div>
+          </div>
+          <ul className="mt-4 card divide-y divide-line">
+            {list.items.map((x) => {
+              const done = (list.checked || []).includes(x.key)
+              return (
+                <li key={x.key} className="flex items-center gap-3 px-4 py-3">
+                  <input type="checkbox" checked={done} onChange={() => toggle(x.key)} className="w-5 h-5 accent-[#C9532F] shrink-0" aria-label={x.label} />
+                  <span className={`flex-1 min-w-0 text-[16px] ${done ? 'line-through text-muted' : ''}`}>
+                    {x.id ? <a href={`${import.meta.env.BASE_URL}#/ingredients/${x.id}`} target="_blank" rel="noopener" className="hover:text-primary">{x.label}</a> : x.label}
+                    {x.n > 1 && <span className="ml-2 text-[12px] text-muted">· {t('plan.inN').replace('{n}', x.n)}</span>}
+                  </span>
+                  <span className={`font-mono text-[14px] tabular-nums whitespace-nowrap ${done ? 'text-muted' : ''}`}>{x.qty}</span>
+                </li>
+              )
+            })}
+          </ul>
+        </div>
+      )}
     </section>
   )
 }
@@ -248,7 +313,12 @@ export function CookPlanBody({ compact = false }) {
   const [tick, setTick] = useState(0)
   const plan = useAsync(() => (user ? listPlan(from, to) : Promise.resolve([])), [user?.id, from, to, tick])
   const [picker, setPicker] = useState(false)
-  const [showList, setShowList] = useState(false)
+  const [naming, setNaming] = useState(false)
+  const [openId, setOpenId] = useState(null)
+  const idx = useAsync(() => loadIngredientIndex(), [])
+  const saved = useAsync(() => (user ? listShoppingLists().catch(() => null) : Promise.resolve([])), [user?.id])
+  const [lists, setLists] = useState([])
+  useEffect(() => { if (saved.data) setLists(saved.data) }, [saved.data])
   const [over, setOver] = useState(null)
   const [msg, setMsg] = useState('')
   const len = diffDays(from, to) + 1
@@ -358,7 +428,7 @@ export function CookPlanBody({ compact = false }) {
           </ol>
 
           <div className="mt-2 flex gap-2 no-print">
-            <button onClick={() => { setShowList(true); setTimeout(() => document.getElementById('plan-shopping')?.scrollIntoView({ behavior: 'smooth' }), 50) }}
+            <button onClick={() => { if (!entries.length) { say(t('plan.emptyPlan')); return } if (saved.data === null) { say(t('plan.needSql17')); return } setNaming(true) }}
               className="flex-1 h-12 rounded-lg bg-primary text-white text-[15px] font-medium">{t('plan.makeList')}</button>
             <button onClick={() => window.print()} aria-label={t('plan.print')} title={t('plan.print')} className="w-12 h-12 rounded-lg border border-line bg-white grid place-items-center">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden><path d="M7 9V3h10v6M7 17H4v-7h16v7h-3M7 14h10v7H7z" /></svg>
@@ -370,7 +440,19 @@ export function CookPlanBody({ compact = false }) {
 
         {picker && <RangePicker from={from} to={to} onApply={setRange} onClose={() => setPicker(false)} />}
       </div>
-      <div id="plan-shopping" className={showList ? '' : 'hidden print:block'}><ShoppingList entries={entries} from={from} to={to} /></div>
+      <div id="plan-shopping">
+        <SavedLists lists={lists} openId={openId} onOpen={setOpenId}
+          onChange={(l) => setLists((a) => (l.deleted ? a.filter((x) => x.id !== l.id) : a.map((x) => (x.id === l.id ? l : x))))} />
+      </div>
+      {naming && (
+        <SaveListDialog defaultName={rangeText} count={buildShopping(entries, idx.data, lang).length} onClose={() => setNaming(false)}
+          onSave={async (name) => {
+            const items = buildShopping(entries, idx.data, lang).map((x) => ({ key: x.key, id: x.id, label: x.label, qty: fmtQty(x, t), n: x.recipes.size }))
+            const row = await saveShoppingList({ name, from_day: from, to_day: to, items })
+            setLists((a) => [row, ...a]); setOpenId(row.id); setNaming(false)
+            setTimeout(() => document.getElementById('plan-shopping')?.scrollIntoView({ behavior: 'smooth' }), 80)
+          }} />
+      )}
     </div>
   )
 }
