@@ -118,7 +118,7 @@ function AdminPanel({ node, ingredientId, ranking, onSaved, mode = 'info', path 
   const [detail, setDetail] = useState(false)
   const [np, setNp] = useState(null) // 新产品表单 { name, brand, price, url, image }
   const createProduct = async () => {
-    const name = np.name.trim(); if (!name) return
+    const name = (np.name.trim() || np.title?.ko || np.title?.zh || np.title?.en || '').trim(); if (!name) return
     setBusy(true); setMsg('')
     try {
       const lg = langOf(name)
@@ -242,23 +242,16 @@ function AdminPanel({ node, ingredientId, ranking, onSaved, mode = 'info', path 
           </div>
           {np && (
             <div className="rounded-lg border border-line bg-card p-4 grid gap-2">
-              <p className="text-[14px] text-muted">网站里还没有的产品，在这里新建，建好自动加入排行。</p>
-              <input className={field} value={np.name} onChange={(e) => setNp({ ...np, name: e.target.value })} placeholder="产品名称（必填）" />
-              <input className={field} value={np.url} onChange={(e) => setNp({ ...np, url: e.target.value })} placeholder="购买链接（Coupang Partners 等）" />
-              <div className="grid sm:grid-cols-2 gap-2">
-                <div className="flex gap-2 items-center">
-                  {np.image.trim() && <img src={imgUrl(np.image.trim())} alt="" className="w-11 h-11 rounded-lg object-cover border border-line shrink-0" />}
-                  <input className={field} value={np.image} onChange={(e) => setNp({ ...np, image: e.target.value })} placeholder="产品图片网址" />
-                </div>
-                <input className={field} value={np.price} onChange={(e) => setNp({ ...np, price: e.target.value })} placeholder="价格（₩）" inputMode="numeric" />
-              </div>
+              <p className="text-[14px] text-muted">网站里还没有的产品，在这里新建，建好自动加入排行。只要贴上购买链接，其余交给 AI 填写。</p>
+              <input className={field} value={np.url} onChange={(e) => setNp({ ...np, url: e.target.value })} placeholder="购买链接（你的 Coupang Partners 链接）" />
               <AiFill prompt={() => productPrompt({ name: np.name, url: np.url, ingredient: pick(node.name) })} hint='粘贴 AI 的回复，例如 {"title": {…}, "brand": "…", …}'
                 onFill={(j) => setNp((x) => ({ ...x,
                   title: { ...(x.title || {}), ...(j.title || {}) }, summary: { ...(x.summary || {}), ...(j.summary || {}) },
-                  brand: j.brand || x.brand, pack: j.package || x.pack }))} />
+                  brand: j.brand || x.brand, pack: j.package || x.pack,
+                  price: j.price != null && j.price !== '' ? String(j.price) : x.price, image: (typeof j.image === 'string' && j.image.trim()) || x.image }))} />
               <button type="button" onClick={() => setNp((x) => ({ ...x, open: !x.open }))} aria-expanded={!!np.open}
                 className="flex items-center justify-between gap-3 py-2 border-t border-line text-left text-[15px] hover:text-primary">
-                <span>详细编辑（三语名称、品牌、简介、规格）</span>
+                <span>详细编辑（名称、品牌、规格、价格、图片、简介）</span>
                 <span className="w-8 h-8 rounded-full border border-line grid place-items-center text-[20px] leading-none text-muted" aria-hidden>{np.open ? '−' : '+'}</span>
               </button>
               {np.open && (
@@ -267,11 +260,16 @@ function AdminPanel({ node, ingredientId, ranking, onSaved, mode = 'info', path 
                   <div className="grid sm:grid-cols-2 gap-2">
                     <input className={field} value={np.brand} onChange={(e) => setNp({ ...np, brand: e.target.value })} placeholder="品牌" />
                     <input className={field} value={np.pack || ''} onChange={(e) => setNp({ ...np, pack: e.target.value })} placeholder="规格（如 1kg）" />
+                    <input className={field} value={np.price} onChange={(e) => setNp({ ...np, price: e.target.value })} placeholder="价格（₩）" inputMode="numeric" />
+                    <div className="flex gap-2 items-center">
+                      {np.image.trim() && <img src={imgUrl(np.image.trim())} alt="" className="w-11 h-11 rounded-lg object-cover border border-line shrink-0" />}
+                      <input className={field} value={np.image} onChange={(e) => setNp({ ...np, image: e.target.value })} placeholder="产品图片网址" />
+                    </div>
                   </div>
                   {LANGS.map(({ code: l, label }) => <textarea key={'s' + l} rows={2} className={`${field} resize-y`} value={np.summary?.[l] || ''} onChange={(e) => setNp((x) => ({ ...x, summary: { ...(x.summary || {}), [l]: e.target.value } }))} placeholder={`简介 · ${label}`} />)}
                 </div>
               )}
-              <button type="button" disabled={busy || !np.name.trim()} onClick={createProduct} className="justify-self-start min-h-11 px-5 rounded-lg bg-primary text-white text-[15px] disabled:opacity-50">新建并加入排行</button>
+              <button type="button" disabled={busy || !(np.name.trim() || Object.values(np.title || {}).some((v) => v?.trim()))} onClick={createProduct} className="justify-self-start min-h-11 px-5 rounded-lg bg-primary text-white text-[15px] disabled:opacity-50">新建并加入排行</button>
             </div>
           )}
           {hits.length > 0 && (
