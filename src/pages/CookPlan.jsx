@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { useI18n } from '../lib/i18n.jsx'
 import { useAuth } from '../lib/auth.jsx'
 import { useAsync } from '../lib/useAsync.js'
-import { listPlan, addPlanEntry, updatePlanEntry, deletePlanEntry, copyPlan, ymd, listPlanChecks, setPlanCheck, listItems, listUserBookmarks, getItem, imgUrl } from '../lib/api.js'
+import { listPlan, addPlanEntry, updatePlanEntry, deletePlanEntry, copyPlan, ymd, listPlanChecks, setPlanCheck, listItems, listUserBookmarks, listUserRecipes, getItem, imgUrl } from '../lib/api.js'
 import { loadIngredientIndex, parseLine, segment } from '../lib/ingredients.js'
 import { toBase, parseAmount } from '../lib/cost.js'
 
@@ -16,132 +16,130 @@ const diffDays = (a, b) => Math.round((parse(b) - parse(a)) / DAY)
 const monday = (d = new Date()) => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return ymd(x) }
 const locale = (lang) => (lang === 'zh' ? 'zh-CN' : lang === 'ko' ? 'ko-KR' : 'en-US')
 
-// —— 日期范围选择（机票式：先点出发日，再点返回日）——
-function RangePicker({ from, to, onChange }) {
+// —— 日期范围选择（设计稿：预设 + 两个月 + 底部「开始 → 结束 · N 天」+ 取消 / 确定）——
+function RangePicker({ from, to, onApply, onClose }) {
   const { t, lang } = useI18n()
-  const [open, setOpen] = useState(false)
-  const [month, setMonth] = useState(() => from.slice(0, 7))
-  const [start, setStart] = useState(null) // 点了第一下、还没点第二下
+  const [a, setA] = useState(from)
+  const [b, setB] = useState(to)
+  const [picking, setPicking] = useState(false) // 点了开始、等结束
   const [hover, setHover] = useState(null)
-  const fmt = (s) => parse(s).toLocaleDateString(locale(lang), { month: 'short', day: 'numeric', weekday: 'short' })
+  const [month, setMonth] = useState(() => from.slice(0, 7))
   const today = ymd(new Date())
+  const fmt = (s) => parse(s).toLocaleDateString(locale(lang), { month: 'short', day: 'numeric', weekday: 'short' })
   const pick = (d) => {
-    if (!start) { setStart(d); return }
-    let a = start, b = d
-    if (b < a) [a, b] = [b, a]
-    if (diffDays(a, b) > 30) b = addDays(a, 30)
-    setStart(null); setOpen(false); onChange(a, b)
+    if (!picking) { setA(d); setB(d); setPicking(true); return }
+    let x = a, y = d
+    if (y < x) [x, y] = [y, x]
+    if (diffDays(x, y) > 30) y = addDays(x, 30)
+    setA(x); setB(y); setPicking(false)
   }
-  const preset = (a, b) => { setStart(null); setOpen(false); onChange(a, b) }
-  const months = [month, ymd(new Date(parse(month + '-01').getFullYear(), parse(month + '-01').getMonth() + 1, 1)).slice(0, 7)]
-  const inRange = (d) => {
-    const a = start || from, b = start ? (hover || start) : to
-    const [x, y] = a <= b ? [a, b] : [b, a]
-    return d >= x && d <= y
-  }
-  const shiftMonth = (n) => { const m = parse(month + '-01'); setMonth(ymd(new Date(m.getFullYear(), m.getMonth() + n, 1)).slice(0, 7)) }
-  const weekdays = Array.from({ length: 7 }, (_, i) => new Date(2024, 0, 1 + i).toLocaleDateString(locale(lang), { weekday: 'narrow' }))
-
+  const preset = (x, y) => { setA(x); setB(y); setPicking(false); setMonth(x.slice(0, 7)) }
+  const m0 = parse(month + '-01')
+  const months = [month, ymd(new Date(m0.getFullYear(), m0.getMonth() + 1, 1)).slice(0, 7)]
+  const shiftMonth = (n) => setMonth(ymd(new Date(m0.getFullYear(), m0.getMonth() + n, 1)).slice(0, 7))
+  const lo = picking && hover ? (hover < a ? hover : a) : a
+  const hi = picking && hover ? (hover < a ? a : hover) : b
+  const weekHead = Array.from({ length: 7 }, (_, i) => new Date(2024, 0, 1 + i).toLocaleDateString(locale(lang), { weekday: 'narrow' }))
+  const nDays = diffDays(a, b) + 1
+  useEffect(() => { const k = (e) => e.key === 'Escape' && onClose(); window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k) }, [onClose])
+  const pill = (on) => `h-[34px] px-3.5 rounded-full text-[14px] ${on ? 'bg-ink text-white' : 'border border-line bg-white'}`
+  const pre = [
+    [t('plan.nextWeek'), addDays(monday(), 7), addDays(monday(), 13)],
+    [t('plan.thisWeek'), monday(), addDays(monday(), 6)],
+    [t('plan.next14'), today, addDays(today, 13)],
+  ]
   return (
-    <div className="relative no-print">
-      <button onClick={() => { setOpen((x) => !x); setMonth(from.slice(0, 7)) }} className="w-full sm:w-auto grid grid-cols-[1fr_auto_1fr] items-center gap-3 card px-4 py-3 text-left hover:bg-white" aria-expanded={open}>
-        <span><span className="block text-[12px] text-muted">{t('plan.from')}</span><span className="block text-[17px]">{fmt(from)}</span></span>
-        <span className="text-muted" aria-hidden>→</span>
-        <span><span className="block text-[12px] text-muted">{t('plan.to')}</span><span className="block text-[17px]">{fmt(to)}</span></span>
-      </button>
-      {open && <div className="fixed inset-0 z-20" onClick={() => { setOpen(false); setStart(null) }} aria-hidden />}
-      {open && (
-        <div className="absolute z-30 mt-2 left-0 card shadow-xl p-4 w-[min(92vw,640px)]">
-          <div className="flex flex-wrap gap-2">
-            <button className="btn-outline min-h-9 text-[14px]" onClick={() => preset(monday(), addDays(monday(), 6))}>{t('plan.thisWeek')}</button>
-            <button className="btn-outline min-h-9 text-[14px]" onClick={() => preset(addDays(monday(), 7), addDays(monday(), 13))}>{t('plan.nextWeek')}</button>
-            <button className="btn-outline min-h-9 text-[14px]" onClick={() => preset(today, addDays(today, 6))}>{t('plan.next7')}</button>
-          </div>
-          <p className="mt-3 text-[13px] text-muted">{start ? t('plan.pickEnd') : t('plan.pickStart')}</p>
-          <div className="mt-2 flex items-center justify-between">
-            <button className="w-9 h-9 rounded-full hover:bg-bg" onClick={() => shiftMonth(-1)} aria-label="Previous month">‹</button>
-            <button className="w-9 h-9 rounded-full hover:bg-bg" onClick={() => shiftMonth(1)} aria-label="Next month">›</button>
-          </div>
-          <div className="grid sm:grid-cols-2 gap-6">
-            {months.map((m, mi) => {
-              const first = parse(m + '-01')
-              const lead = (first.getDay() + 6) % 7
-              const n = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate()
-              return (
-                <div key={m} className={mi === 1 ? 'hidden sm:block' : ''}>
-                  <p className="text-center text-[15px] font-medium mb-2">{first.toLocaleDateString(locale(lang), { year: 'numeric', month: 'long' })}</p>
-                  <div className="grid grid-cols-7 text-center text-[12px] text-muted mb-1">{weekdays.map((w, i) => <span key={i}>{w}</span>)}</div>
-                  <div className="grid grid-cols-7 gap-y-1">
-                    {Array.from({ length: lead }, (_, i) => <span key={'b' + i} />)}
-                    {Array.from({ length: n }, (_, i) => {
-                      const d = `${m}-${String(i + 1).padStart(2, '0')}`
-                      const on = inRange(d)
-                      const edge = d === (start || from) || (!start && d === to)
-                      return (
-                        <button key={d} onClick={() => pick(d)} onMouseEnter={() => setHover(d)}
-                          className={`h-9 text-[14px] tabular-nums ${edge ? 'bg-ink text-white rounded-full' : on ? 'bg-primary/15' : 'hover:bg-bg rounded-full'} ${d === today && !edge ? 'font-semibold text-primary' : ''}`}>
-                          {i + 1}
-                        </button>
-                      )
-                    })}
-                  </div>
+    <>
+      <div className="fixed inset-0 z-30" onClick={onClose} aria-hidden />
+      <div role="dialog" aria-label={t('plan.pickDates')} className="absolute z-40 top-16 right-0 w-[700px] max-w-[calc(100vw-2rem)] bg-white border border-line rounded-2xl shadow-[0_24px_60px_rgba(32,25,20,.16)] px-5 sm:px-7 py-6">
+        <div className="flex flex-wrap gap-2 items-center">
+          {pre.map(([label, x, y]) => <button key={label} onClick={() => preset(x, y)} className={pill(a === x && b === y)}>{label}</button>)}
+          <span className="ml-auto flex gap-1">
+            <button onClick={() => shiftMonth(-1)} className="w-9 h-9 rounded-full hover:bg-bg text-muted" aria-label="Previous month">‹</button>
+            <button onClick={() => shiftMonth(1)} className="w-9 h-9 rounded-full hover:bg-bg text-muted" aria-label="Next month">›</button>
+          </span>
+        </div>
+        <div className="mt-5 grid sm:grid-cols-2 gap-9">
+          {months.map((m, mi) => {
+            const first = parse(m + '-01')
+            const lead = (first.getDay() + 6) % 7
+            const n = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate()
+            return (
+              <div key={m} className={mi === 1 ? 'hidden sm:block' : ''}>
+                <div className="text-center font-serif text-[18px]">{first.toLocaleDateString(locale(lang), { year: 'numeric', month: 'long' })}</div>
+                <div className="mt-3 grid grid-cols-7 gap-y-1 text-center text-[14px]">
+                  {weekHead.map((w, i) => <span key={i} className="text-[12px] text-muted pb-1.5">{w}</span>)}
+                  {Array.from({ length: lead }, (_, i) => <span key={'b' + i} />)}
+                  {Array.from({ length: n }, (_, i) => {
+                    const d = `${m}-${String(i + 1).padStart(2, '0')}`
+                    const inR = d >= lo && d <= hi
+                    const s = d === lo, e = d === hi
+                    const band = inR && lo !== hi ? (s ? 'rounded-l-full' : e ? 'rounded-r-full' : '') : ''
+                    return (
+                      <button key={d} onClick={() => pick(d)} onMouseEnter={() => setHover(d)} className={`h-[38px] grid place-items-center ${inR && lo !== hi ? 'bg-[#F6E3D3]' : ''} ${band}`}>
+                        <span className={`w-9 h-9 rounded-full grid place-items-center tabular-nums ${s || e ? 'bg-primary text-white font-semibold' : d < today ? 'text-muted' : ''} ${!s && !e ? 'hover:ring-1 hover:ring-line' : ''} ${d === today && !s && !e ? 'underline underline-offset-4' : ''}`}>{i + 1}</span>
+                      </button>
+                    )
+                  })}
                 </div>
-              )
-            })}
+              </div>
+            )
+          })}
+        </div>
+        <div className="mt-5 pt-4 border-t border-line flex flex-wrap gap-3 justify-between items-center">
+          <span className="text-[15px]">{picking ? t('plan.pickEnd') : <>{t('plan.from')} <b className="font-medium">{fmt(a)}</b> → {t('plan.to')} <b className="font-medium">{fmt(b)}</b> · {t('plan.nDays').replace('{n}', nDays)}</>}</span>
+          <div className="flex gap-2">
+            <button onClick={onClose} className="h-[42px] px-[18px] rounded-lg border border-line bg-white text-[15px]">{t('plan.cancel')}</button>
+            <button onClick={() => { onApply(a, b); onClose() }} disabled={picking} className="h-[42px] px-[22px] rounded-lg bg-primary text-white text-[15px] font-medium disabled:opacity-50">{t('plan.ok')}</button>
           </div>
         </div>
-      )}
-    </div>
+      </div>
+    </>
   )
 }
 
-// —— 选菜谱：我的收藏 / 全部菜谱 + 搜索 ——
-function RecipePicker({ onPick, onClose }) {
+// 菜谱属于哪一餐：看它的用餐标签（早餐 / 正餐 / 点心；饮品算点心），没有就算正餐
+const slotOf = (r) => { const tag = (r.tags || []).find((x) => x.kind === 'meal'); return tag ? (SLOTS.includes(tag.slug) ? tag.slug : tag.slug === 'drink' ? 'snack' : 'main') : 'main' }
+const TINT = { breakfast: '#F2EADF', main: '#F3DFD6', snack: '#E4EADB' }
+
+// —— 左边：菜谱卡片（可拖到右边的日子里，或点「+」加到选中的那一天）——
+function RecipeGrid({ onAdd, activeLabel }) {
   const { t, pick } = useI18n()
   const { user } = useAuth()
-  const [tab, setTab] = useState('saved')
+  const [tab, setTab] = useState('mine')
   const [q, setQ] = useState('')
-  const saved = useAsync(() => listUserBookmarks(user.id).then((l) => l.filter((x) => x.type === 'recipe')), [user.id])
-  const all = useAsync(() => (tab === 'all' || q ? listItems({ type: 'recipe', limit: 300 }) : Promise.resolve(null)), [tab, !!q])
-  useEffect(() => { if (saved.data && !saved.data.length) setTab('all') }, [saved.data])
-  const src = (q || tab === 'all' ? all.data : saved.data) || []
+  const lists = useAsync(async () => {
+    const [mine, saved] = await Promise.all([listUserRecipes(user.id).catch(() => []), listUserBookmarks(user.id).then((l) => l.filter((x) => x.type === 'recipe')).catch(() => [])])
+    return { mine, saved }
+  }, [user.id])
+  const all = useAsync(() => (tab === 'all' ? listItems({ type: 'recipe', limit: 300 }) : Promise.resolve(null)), [tab])
+  useEffect(() => { if (lists.data && !lists.data.mine.length) setTab(lists.data.saved.length ? 'saved' : 'all') }, [lists.data])
+  const src = (tab === 'all' ? all.data : lists.data?.[tab]) || []
   const needle = q.trim().toLowerCase()
   const list = needle ? src.filter((r) => JSON.stringify(r.title).toLowerCase().includes(needle)) : src
-  useEffect(() => { const k = (e) => e.key === 'Escape' && onClose(); window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k) }, [onClose])
+  const pill = (on) => `h-10 px-5 rounded-full text-[15px] ${on ? 'bg-ink text-white' : 'border border-line bg-white'}`
   return (
-    <div className="fixed inset-0 z-50 bg-ink/40 grid place-items-center p-4 no-print" onClick={onClose}>
-      <div className="card bg-bg w-full max-w-xl max-h-[85vh] flex flex-col shadow-2xl" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
-        <div className="p-4 border-b border-line grid gap-3">
-          <div className="flex items-center justify-between">
-            <p className="text-[18px] font-medium">{t('plan.pickRecipe')}</p>
-            <button onClick={onClose} className="w-9 h-9 rounded-full hover:bg-card text-[20px]" aria-label="Close">×</button>
-          </div>
-          <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('plan.search')} className="w-full rounded-lg border border-line bg-white px-3 py-2 text-[15px]" />
-          {!q && (
-            <div className="flex gap-2">
-              {['saved', 'all'].map((k) => (
-                <button key={k} onClick={() => setTab(k)} className={`h-9 px-4 rounded-full text-[14px] border ${tab === k ? 'bg-ink text-white border-ink' : 'border-line bg-white'}`}>{t(k === 'saved' ? 'plan.saved' : 'plan.all')}</button>
-              ))}
-            </div>
-          )}
-        </div>
-        <ul className="overflow-y-auto divide-y divide-line">
-          {list.map((r) => (
-            <li key={r.id}>
-              <button onClick={() => onPick(r)} className="w-full flex items-center gap-3 px-4 py-2.5 text-left hover:bg-white">
-                {r.cover_url ? <img src={imgUrl(r.cover_url)} alt="" className="w-12 h-12 rounded-lg object-cover shrink-0" /> : <span className="w-12 h-12 rounded-lg bg-card shrink-0" />}
-                <span className="min-w-0 flex-1">
-                  <span className="block text-[15px] truncate">{pick(r.title)}</span>
-                  {r.recipe?.minutes && <span className="block text-[13px] text-muted">{r.recipe.minutes} min · {t('plan.servingsN').replace('{n}', r.recipe?.servings || 2)}</span>}
-                </span>
-                <span className="text-primary text-[20px]" aria-hidden>+</span>
-              </button>
-            </li>
-          ))}
-          {!list.length && <li className="px-4 py-8 text-center text-muted text-[15px]">{(saved.loading || all.loading) ? t('common.loading') : t('plan.noResult')}</li>}
-        </ul>
+    <section className="flex-[999_1_560px] min-w-0 no-print">
+      <div className="flex flex-wrap gap-2 items-center">
+        {[['mine', t('plan.mine')], ['saved', t('plan.saved')], ['all', t('plan.all')]].map(([k, label]) => <button key={k} onClick={() => setTab(k)} className={pill(tab === k)}>{label}</button>)}
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('plan.search')} className="ml-auto h-10 w-full sm:w-56 rounded-full border border-line bg-white px-4 text-[15px]" />
       </div>
-    </div>
+      <div className="mt-6 grid grid-cols-2 md:grid-cols-3 gap-x-5 gap-y-6">
+        {list.map((r) => (
+          <div key={r.id} draggable onDragStart={(e) => { e.dataTransfer.setData('text/plain', JSON.stringify({ id: r.id, servings: r.recipe?.servings, slot: slotOf(r) })); e.dataTransfer.effectAllowed = 'copy' }}
+            className="flex flex-col gap-2.5 cursor-grab active:cursor-grabbing">
+            <div className="relative aspect-[4/3] rounded-xl overflow-hidden" style={{ background: TINT[slotOf(r)] }}>
+              {r.cover_url && <img src={imgUrl(r.cover_url)} alt="" draggable={false} className="w-full h-full object-cover" />}
+              <button onClick={() => onAdd(r)} aria-label={`${t('plan.addTo')} · ${activeLabel}`} title={`${t('plan.addTo')} · ${activeLabel}`}
+                className="absolute right-2.5 bottom-2.5 w-9 h-9 rounded-full bg-white text-ink text-[20px] leading-none shadow-[0_1px_4px_rgba(32,25,20,.12)] hover:bg-primary hover:text-white">+</button>
+            </div>
+            <span className="text-[12px] text-primary tracking-[0.06em]">{t('plan.' + slotOf(r))}</span>
+            <Link to={`/recipes/${r.id}`} className="font-serif text-[19px] leading-snug -mt-1.5 hover:text-primary line-clamp-2">{pick(r.title)}</Link>
+          </div>
+        ))}
+      </div>
+      {!list.length && <p className="mt-10 text-center text-muted">{(lists.loading || all.loading) ? t('common.loading') : t('plan.noResult')}</p>}
+    </section>
   )
 }
 
@@ -225,51 +223,9 @@ function ShoppingList({ entries, from, to }) {
   )
 }
 
-// —— 一天一格：早餐 / 正餐 / 点心 ——
-function DayCard({ day, entries, onAdd, onChange }) {
-  const { t, pick, lang } = useI18n()
-  const isToday = day === ymd(new Date())
-  const d = parse(day)
-  const step = async (e, n) => { await updatePlanEntry(e.id, { servings: Math.min(20, Math.max(1, e.servings + n)) }); onChange() }
-  const remove = async (e) => { await deletePlanEntry(e.id); onChange() }
-  return (
-    <section className={`card overflow-hidden plan-day ${isToday ? 'ring-2 ring-primary/50' : ''}`}>
-      <div className="flex items-baseline gap-3 px-4 sm:px-5 py-3 border-b border-line bg-bg/60">
-        <span className="font-serif text-[24px] leading-none">{d.toLocaleDateString(locale(lang), { month: 'numeric', day: 'numeric' })}</span>
-        <span className="text-[15px] text-muted">{d.toLocaleDateString(locale(lang), { weekday: 'long' })}</span>
-        {isToday && <span className="ml-auto text-[12px] px-2 py-0.5 rounded-full bg-primary text-white">{t('plan.today')}</span>}
-      </div>
-      <div className="divide-y divide-line">
-        {SLOTS.map((s) => {
-          const list = entries.filter((e) => e.slot === s)
-          return (
-            <div key={s} className="grid grid-cols-[4.5rem_minmax(0,1fr)] sm:grid-cols-[6rem_minmax(0,1fr)] gap-3 px-4 sm:px-5 py-3 items-start">
-              <span className="text-[14px] text-muted pt-2">{t('plan.' + s)}</span>
-              <div className="grid gap-2">
-                {list.map((e) => (
-                  <div key={e.id} className="flex items-center gap-3">
-                    {e.item.cover_url ? <img src={imgUrl(e.item.cover_url)} alt="" className="w-11 h-11 rounded-lg object-cover shrink-0 no-print" /> : null}
-                    <Link to={`/recipes/${e.item.id}`} className="flex-1 min-w-0 text-[16px] leading-snug hover:text-primary">{pick(e.item.title)}</Link>
-                    <span className="flex items-center gap-1 shrink-0">
-                      <button onClick={() => step(e, -1)} className="w-8 h-8 rounded-full border border-line hover:bg-white no-print" aria-label="−">−</button>
-                      <span className="text-[13px] text-muted tabular-nums w-12 text-center">{t('plan.servingsN').replace('{n}', e.servings)}</span>
-                      <button onClick={() => step(e, 1)} className="w-8 h-8 rounded-full border border-line hover:bg-white no-print" aria-label="+">+</button>
-                      <button onClick={() => remove(e)} className="w-8 h-8 rounded-full text-muted hover:text-primary no-print" aria-label={t('plan.remove')}>×</button>
-                    </span>
-                  </div>
-                ))}
-                <button onClick={() => onAdd(day, s)} className="justify-self-start h-9 px-3 rounded-lg border border-dashed border-line text-[14px] text-muted hover:text-ink hover:bg-white no-print">+ {t('plan.add')}</button>
-              </div>
-            </div>
-          )
-        })}
-      </div>
-    </section>
-  )
-}
-
+// —— 右边：一周计划（设计稿：‹ 日期范围 ▾ › + 每天一行 + 生成购物清单 / 打印）——
 export function CookPlanBody({ compact = false }) {
-  const { t, lang } = useI18n()
+  const { t, pick, lang } = useI18n()
   const { user } = useAuth()
   const [sp, setSp] = useSearchParams()
   const from = /^\d{4}-\d\d-\d\d$/.test(sp.get('from') || '') ? sp.get('from') : monday()
@@ -277,50 +233,105 @@ export function CookPlanBody({ compact = false }) {
   const setRange = (a, b) => { const n = new URLSearchParams(sp); n.set('from', a); n.set('to', b); setSp(n, { replace: true }) }
   const [tick, setTick] = useState(0)
   const plan = useAsync(() => (user ? listPlan(from, to) : Promise.resolve([])), [user?.id, from, to, tick])
-  const [adding, setAdding] = useState(null) // { day, slot }
+  const [picker, setPicker] = useState(false)
+  const [showList, setShowList] = useState(false)
+  const [over, setOver] = useState(null)
   const [msg, setMsg] = useState('')
   const len = diffDays(from, to) + 1
   const days = Array.from({ length: len }, (_, i) => addDays(from, i))
+  const today = ymd(new Date())
+  const [active, setActive] = useState(null)
+  const activeDay = active && active >= from && active <= to ? active : (today >= from && today <= to ? today : from)
   const entries = plan.data || []
   const reload = () => setTick((x) => x + 1)
+  const say = (m) => { setMsg(m); setTimeout(() => setMsg(''), 2200) }
+  const dLabel = (d) => parse(d).toLocaleDateString(locale(lang), { month: 'numeric', day: 'numeric', weekday: 'short' })
 
   if (!user) return <p className="card p-6 text-center"><Link to="/login" className="text-primary hover:underline">{t('plan.login')}</Link></p>
   if (plan.error) return <p className="card p-6 text-muted">{t('plan.needSql')}</p>
 
-  const onPick = async (r) => {
-    const { day, slot } = adding
-    setAdding(null)
+  const add = async (day, { id, servings, slot }) => {
     try {
-      await addPlanEntry({ day, slot, item_id: r.id, servings: Number(r.recipe?.servings) || 2, position: entries.filter((e) => e.day === day && e.slot === slot).length })
-      reload()
-    } catch (e) { setMsg(e.message) }
+      await addPlanEntry({ day, slot, item_id: id, servings: Number(servings) || 2, position: entries.filter((e) => e.day === day && e.slot === slot).length })
+      reload(); say(t('plan.addedTo').replace('{d}', dLabel(day)).replace('{s}', t('plan.' + slot)))
+    } catch (e) { say(e.message) }
   }
+  const move = async (e, day) => { await updatePlanEntry(e.id, { day }); reload() }
+  const cycleSlot = async (e) => { await updatePlanEntry(e.id, { slot: SLOTS[(SLOTS.indexOf(e.slot) + 1) % 3] }); reload() }
+  const remove = async (e) => { await deletePlanEntry(e.id); reload() }
   const copyPrev = async () => {
     if (entries.length && !window.confirm(t('plan.copyAsk'))) return
+    try { const n = await copyPlan(addDays(from, -len), addDays(to, -len), len); say(n ? t('plan.copied').replace('{n}', n) : t('plan.copyNone')); reload() } catch (e) { say(e.message) }
+  }
+  const onDrop = (day) => (ev) => {
+    ev.preventDefault(); setOver(null)
     try {
-      const n = await copyPlan(addDays(from, -len), addDays(to, -len), len)
-      setMsg(n ? t('plan.copied').replace('{n}', n) : t('plan.copyNone')); reload()
-    } catch (e) { setMsg(e.message) }
+      const d = JSON.parse(ev.dataTransfer.getData('text/plain'))
+      if (d.entry) { const e = entries.find((x) => x.id === d.entry); if (e && e.day !== day) move(e, day) } else add(day, d)
+    } catch { /* 不是菜谱 */ }
   }
   const rangeText = `${parse(from).toLocaleDateString(locale(lang), { month: 'short', day: 'numeric' })} – ${parse(to).toLocaleDateString(locale(lang), { month: 'short', day: 'numeric' })}`
+  const sorted = (list) => [...list].sort((a, b) => SLOTS.indexOf(a.slot) - SLOTS.indexOf(b.slot) || a.position - b.position)
 
   return (
     <div className="plan-page">
       <p className="hidden print:block font-serif text-[22px] mb-3">My Cook Plan · {rangeText}</p>
-      <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:justify-between no-print">
-        <RangePicker from={from} to={to} onChange={setRange} />
-        <div className="flex flex-wrap gap-2">
-          <button onClick={copyPrev} className="btn-outline min-h-11 text-[15px]">{t('plan.copyPrev').replace('{n}', len)}</button>
-          <button onClick={() => window.print()} className="btn-outline min-h-11 text-[15px]">{t('plan.print')}</button>
-        </div>
+      <div className="flex flex-wrap gap-10 items-start relative">
+        <RecipeGrid onAdd={(r) => add(activeDay, { id: r.id, servings: r.recipe?.servings, slot: slotOf(r) })} activeLabel={dLabel(activeDay)} />
+
+        <aside aria-label={t('plan.title')} className={`max-lg:order-first flex-[1_1_360px] ${compact ? '' : 'max-w-[420px]'} border border-line rounded-2xl bg-white p-5 print:border-0 print:p-0 print:max-w-none`}>
+          <div className="flex items-center gap-1.5 no-print">
+            <button onClick={() => setRange(addDays(from, -len), addDays(to, -len))} aria-label={t('plan.prev')} className="w-9 h-9 rounded-full text-muted text-[18px] hover:bg-bg">‹</button>
+            <button onClick={() => setPicker((x) => !x)} aria-expanded={picker} className="flex-1 h-11 rounded-full border border-line bg-bg text-[16px] font-medium flex items-center justify-center gap-2">
+              {rangeText} <span className="text-[12px] text-muted">▾</span>
+            </button>
+            <button onClick={() => setRange(addDays(from, len), addDays(to, len))} aria-label={t('plan.next')} className="w-9 h-9 rounded-full text-muted text-[18px] hover:bg-bg">›</button>
+          </div>
+
+          <ol className="mt-4 list-none p-0">
+            {days.map((d) => {
+              const dt = parse(d)
+              const list = sorted(entries.filter((e) => e.day === d))
+              const isActive = d === activeDay
+              return (
+                <li key={d} onDragOver={(e) => { e.preventDefault(); setOver(d) }} onDragLeave={() => setOver((o) => (o === d ? null : o))} onDrop={onDrop(d)}
+                  className={`flex gap-3.5 py-3.5 px-1 border-t border-line plan-day ${over === d ? 'bg-[#F6E3D3]/60' : ''}`}>
+                  <button onClick={() => setActive(d)} className={`w-11 shrink-0 text-center rounded-lg ${isActive ? 'text-primary' : ''}`} aria-pressed={isActive} title={t('plan.selectDay')}>
+                    <div className="text-[12px] text-muted">{dt.toLocaleDateString(locale(lang), { weekday: 'short' })}</div>
+                    <div className={`font-serif text-[24px] leading-tight ${d === today ? 'underline underline-offset-4 decoration-2 decoration-primary' : ''}`}>{dt.getDate()}</div>
+                  </button>
+                  <div className="flex-1 min-w-0 flex flex-col gap-1.5 justify-center">
+                    {list.map((e) => (
+                      <div key={e.id} draggable onDragStart={(ev) => ev.dataTransfer.setData('text/plain', JSON.stringify({ entry: e.id }))}
+                        className="group flex items-center gap-2 h-[34px] px-3 rounded-lg text-[14px]" style={{ background: TINT[e.slot] }}>
+                        <button onClick={() => cycleSlot(e)} title={t('plan.changeSlot')} className="text-[12px] text-muted w-8 shrink-0 text-left hover:text-ink">{t('plan.' + e.slot)}</button>
+                        <Link to={`/recipes/${e.item.id}`} className="flex-1 min-w-0 truncate hover:text-primary">{pick(e.item.title)}</Link>
+                        <button onClick={() => remove(e)} aria-label={t('plan.remove')} className="w-6 h-6 rounded-full text-muted hover:text-primary opacity-60 group-hover:opacity-100 no-print">×</button>
+                      </div>
+                    ))}
+                    <button onClick={() => setActive(d)} className={`h-[30px] rounded-lg border border-dashed text-[13px] no-print ${isActive ? 'border-primary text-primary' : 'border-[#D9CDBE] text-muted'}`}>
+                      {isActive ? t('plan.dropActive') : t('plan.drop')}
+                    </button>
+                  </div>
+                </li>
+              )
+            })}
+          </ol>
+
+          <div className="mt-2 flex gap-2 no-print">
+            <button onClick={() => { setShowList(true); setTimeout(() => document.getElementById('plan-shopping')?.scrollIntoView({ behavior: 'smooth' }), 50) }}
+              className="flex-1 h-12 rounded-lg bg-primary text-white text-[15px] font-medium">{t('plan.makeList')}</button>
+            <button onClick={() => window.print()} aria-label={t('plan.print')} title={t('plan.print')} className="w-12 h-12 rounded-lg border border-line bg-white grid place-items-center">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden><path d="M7 9V3h10v6M7 17H4v-7h16v7h-3M7 14h10v7H7z" /></svg>
+            </button>
+          </div>
+          <button onClick={copyPrev} className="mt-3 text-[13px] text-muted hover:text-ink underline-offset-4 hover:underline no-print">{t('plan.copyPrev').replace('{n}', len)}</button>
+          {msg && <p className="mt-2 text-[14px] text-primary no-print" role="status">{msg}</p>}
+        </aside>
+
+        {picker && <RangePicker from={from} to={to} onApply={setRange} onClose={() => setPicker(false)} />}
       </div>
-      {msg && <p className="mt-3 text-[14px] text-muted no-print">{msg}</p>}
-      <div className={`mt-6 grid gap-4 ${compact ? '' : 'max-w-3xl'}`}>
-        {plan.loading && !plan.data ? <p className="text-muted">{t('common.loading')}</p>
-          : days.map((d) => <DayCard key={d} day={d} entries={entries.filter((e) => e.day === d)} onAdd={(day, slot) => setAdding({ day, slot })} onChange={reload} />)}
-      </div>
-      <div className={compact ? '' : 'max-w-3xl'}><ShoppingList entries={entries} from={from} to={to} /></div>
-      {adding && <RecipePicker onPick={onPick} onClose={() => setAdding(null)} />}
+      <div id="plan-shopping" className={showList ? '' : 'hidden print:block'}><ShoppingList entries={entries} from={from} to={to} /></div>
     </div>
   )
 }
@@ -329,10 +340,11 @@ export default function CookPlan() {
   const { t } = useI18n()
   useEffect(() => { document.title = 'My Cook Plan · 0.0_Cook' }, [])
   return (
-    <main className="max-w-6xl mx-auto px-4 sm:px-8 lg:px-12 py-8 sm:py-14">
+    <main className="max-w-[1184px] mx-auto px-4 sm:px-12 pt-10 sm:pt-14 pb-24">
       <p className="eyebrow no-print">My Cook Plan</p>
-      <h1 className="font-serif text-[40px] sm:text-[56px] leading-none mt-2 mb-6 no-print">{t('plan.title')}</h1>
-      <CookPlanBody />
+      <h1 className="font-serif font-medium text-[40px] sm:text-[56px] leading-[1.1] mt-2.5 no-print">My Cook Plan</h1>
+      <p className="mt-3 font-serif italic text-[18px] text-muted no-print">{t('plan.sub')}</p>
+      <div className="mt-10"><CookPlanBody /></div>
     </main>
   )
 }
