@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
+import { createPortal } from 'react-dom'
 import { useI18n } from '../lib/i18n.jsx'
 import { useAuth } from '../lib/auth.jsx'
 import { useAsync } from '../lib/useAsync.js'
@@ -233,63 +234,83 @@ function SaveListDialog({ defaultName, count, onSave, onClose }) {
   )
 }
 
-// 保存过的购物清单：上面一排清单名，点开看内容、打勾、改名、删除
-function SavedLists({ lists, openId, onOpen, onChange }) {
+// 保存过的购物清单：像排行榜一样罗列名字，放在计划表上方；点开是弹窗（同打印页），可以打勾、打印、改名、删除
+function ListIndex({ lists, onOpen }) {
   const { t, lang } = useI18n()
-  const list = lists.find((x) => x.id === openId)
   if (!lists.length) return null
-  const toggle = async (key) => {
+  const fmtDate = (s) => new Date(s).toLocaleDateString(locale(lang), { month: 'short', day: 'numeric' })
+  return (
+    <section className="mb-10 no-print">
+      <h2 className="font-serif text-[26px] sm:text-[32px] leading-none">{t('plan.myLists')}</h2>
+      <div className="mt-5 grid sm:grid-cols-2 lg:grid-cols-3 border-t border-l border-line">
+        {lists.map((l) => {
+          const done = (l.checked || []).length, all = (l.items || []).length
+          return (
+            <button key={l.id} onClick={() => onOpen(l.id)} className="text-left border-r border-b border-line px-5 sm:px-6 py-5 flex items-baseline justify-between gap-3 hover:bg-card hover:text-primary">
+              <span className="min-w-0">
+                <span className="block font-medium text-[16px] sm:text-[17px] leading-snug truncate">{l.name}</span>
+                <span className="block mt-1 text-[13px] text-muted">{fmtDate(l.created_at)} · {t('plan.bought').replace('{n}', done).replace('{all}', all)}</span>
+              </span>
+              <span className="text-muted">→</span>
+            </button>
+          )
+        })}
+      </div>
+    </section>
+  )
+}
+
+function ListModal({ list, onChange, onClose }) {
+  const { t, lang } = useI18n()
+  useEffect(() => {
+    const k = (e) => e.key === 'Escape' && onClose()
+    const after = () => document.body.classList.remove('print-list')
+    window.addEventListener('keydown', k); window.addEventListener('afterprint', after)
+    return () => { window.removeEventListener('keydown', k); window.removeEventListener('afterprint', after); after() }
+  }, [onClose])
+  const toggle = (key) => {
     const set = new Set(list.checked || [])
     set.has(key) ? set.delete(key) : set.add(key)
     const checked = [...set]
-    onChange({ ...list, checked }, true)
+    onChange({ ...list, checked })
     updateShoppingList(list.id, { checked }).catch(() => {})
   }
   const rename = async () => {
     const name = window.prompt(t('plan.listName'), list.name)
     if (!name || !name.trim() || name.trim() === list.name) return
-    await updateShoppingList(list.id, { name: name.trim().slice(0, 80) }); onChange({ ...list, name: name.trim().slice(0, 80) }, true)
+    await updateShoppingList(list.id, { name: name.trim().slice(0, 80) }); onChange({ ...list, name: name.trim().slice(0, 80) })
   }
   const remove = async () => {
     if (!window.confirm(t('plan.deleteAsk').replace('{name}', list.name))) return
-    await deleteShoppingList(list.id); onChange({ id: list.id, deleted: true })
+    await deleteShoppingList(list.id); onChange({ id: list.id, deleted: true }); onClose()
   }
-  const fmtDate = (s) => new Date(s).toLocaleDateString(locale(lang), { month: 'short', day: 'numeric' })
-  return (
-    <section className="mt-14 plan-shopping">
-      <h2 className="font-serif text-[30px] sm:text-[38px] leading-tight no-print">{t('plan.myLists')}</h2>
-      <div className="mt-4 flex gap-2 overflow-x-auto pb-1 no-print">
-        {lists.map((l) => {
-          const on = l.id === openId, done = (l.checked || []).length, all = (l.items || []).length
-          return (
-            <button key={l.id} onClick={() => onOpen(on ? null : l.id)} aria-pressed={on}
-              className={`shrink-0 text-left rounded-xl border px-4 py-2.5 ${on ? 'bg-ink text-white border-ink' : 'bg-white border-line hover:border-ink/40'}`}>
-              <span className="block text-[15px] max-w-[220px] truncate">{l.name}</span>
-              <span className={`block text-[12px] ${on ? 'text-white/70' : 'text-muted'}`}>{fmtDate(l.created_at)} · {done}/{all}</span>
-            </button>
-          )
-        })}
-      </div>
-      {list && (
-        <div className="mt-6">
-          <div className="flex flex-wrap items-end justify-between gap-3">
-            <h3 className="font-serif text-[26px] leading-tight">{list.name}</h3>
-            <div className="flex items-center gap-1 no-print">
-              <span className="text-[14px] text-muted mr-2">{t('plan.left').replace('{n}', list.items.length - (list.checked || []).length).replace('{all}', list.items.length)}</span>
-              <button onClick={rename} className="icon-btn" aria-label={t('plan.rename')} data-tip={t('plan.rename')}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M4 20h4L19 9l-4-4L4 16z" /><path d="m13.5 6.5 4 4" /></svg></button>
-              <button onClick={() => window.print()} className="icon-btn" aria-label={t('plan.print')} data-tip={t('plan.print')}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden><path d="M7 9V3h10v6M7 17H4v-7h16v7h-3M7 14h10v7H7z" /></svg></button>
-              <button onClick={remove} className="icon-btn" aria-label={t('plan.deleteList')} data-tip={t('plan.deleteList')}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round" aria-hidden><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg></button>
-            </div>
-          </div>
-          <ul className="mt-4 card divide-y divide-line">
+  const print = () => { document.body.classList.add('print-list'); setTimeout(() => window.print(), 30) }
+  const range = list.from_day && list.to_day ? `${parse(list.from_day).toLocaleDateString(locale(lang), { month: 'short', day: 'numeric' })} – ${parse(list.to_day).toLocaleDateString(locale(lang), { month: 'short', day: 'numeric' })}` : ''
+  const left = list.items.length - (list.checked || []).length
+  return createPortal(
+    <div id="list-print" className="fixed inset-0 z-[60] bg-ink/40 grid place-items-center p-4" onClick={onClose}>
+      <div role="dialog" aria-modal="true" aria-labelledby="list-title" onClick={(e) => e.stopPropagation()}
+        className="list-sheet w-full max-w-xl max-h-[88vh] overflow-y-auto bg-[#FBFAF6] rounded-2xl shadow-2xl">
+        <div className="sticky top-0 bg-[#FBFAF6] flex items-center justify-end gap-1 px-3 pt-3 no-print">
+          <button onClick={print} className="h-10 px-4 mr-auto rounded-lg bg-primary text-white text-[15px] font-medium inline-flex items-center gap-2">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden><path d="M7 9V3h10v6M7 17H4v-7h16v7h-3M7 14h10v7H7z" /></svg>{t('plan.print')}
+          </button>
+          <button onClick={rename} className="icon-btn" aria-label={t('plan.rename')} data-tip={t('plan.rename')}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M4 20h4L19 9l-4-4L4 16z" /><path d="m13.5 6.5 4 4" /></svg></button>
+          <button onClick={remove} className="icon-btn" aria-label={t('plan.deleteList')} data-tip={t('plan.deleteList')}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round" aria-hidden><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg></button>
+          <button onClick={onClose} className="icon-btn text-[22px]" aria-label={t('plan.close')} data-tip={t('plan.close')}>×</button>
+        </div>
+        <div className="px-6 sm:px-8 pb-8 pt-2">
+          <p className="eyebrow">0.0_Cook · {t('plan.shopping')}</p>
+          <h2 id="list-title" className="font-serif text-[30px] leading-tight mt-2">{list.name}</h2>
+          <p className="mt-1 text-[14px] text-muted">{range}{range && ' · '}{t('plan.left').replace('{n}', left).replace('{all}', list.items.length)}</p>
+          <ul className="mt-5 border-t border-line">
             {list.items.map((x) => {
               const done = (list.checked || []).includes(x.key)
               return (
-                <li key={x.key} className="flex items-center gap-3 px-4 py-3">
+                <li key={x.key} className="flex items-center gap-3 py-3 border-b border-line">
                   <input type="checkbox" checked={done} onChange={() => toggle(x.key)} className="w-5 h-5 accent-[#C9532F] shrink-0" aria-label={x.label} />
                   <span className={`flex-1 min-w-0 text-[16px] ${done ? 'line-through text-muted' : ''}`}>
-                    {x.id ? <a href={`${import.meta.env.BASE_URL}#/ingredients/${x.id}`} target="_blank" rel="noopener" className="hover:text-primary">{x.label}</a> : x.label}
-                    {x.n > 1 && <span className="ml-2 text-[12px] text-muted">· {t('plan.inN').replace('{n}', x.n)}</span>}
+                    {x.label}{x.n > 1 && <span className="ml-2 text-[12px] text-muted">· {t('plan.inN').replace('{n}', x.n)}</span>}
                   </span>
                   <span className={`font-mono text-[14px] tabular-nums whitespace-nowrap ${done ? 'text-muted' : ''}`}>{x.qty}</span>
                 </li>
@@ -297,8 +318,9 @@ function SavedLists({ lists, openId, onOpen, onChange }) {
             })}
           </ul>
         </div>
-      )}
-    </section>
+      </div>
+    </div>,
+    document.body,
   )
 }
 
@@ -372,6 +394,7 @@ export function CookPlanBody({ compact = false }) {
   return (
     <div className="plan-page">
       <p className="hidden print:block font-serif text-[22px] mb-3">My Cook Plan · {rangeText}</p>
+      <ListIndex lists={lists} onOpen={setOpenId} />
       <div className="flex flex-wrap gap-10 items-start relative">
         <RecipeGrid onAdd={(r) => add(activeDay, { id: r.id, servings: r.recipe?.servings, slot: slotOf(r) })} activeLabel={dLabel(activeDay)} />
 
@@ -440,17 +463,16 @@ export function CookPlanBody({ compact = false }) {
 
         {picker && <RangePicker from={from} to={to} onApply={setRange} onClose={() => setPicker(false)} />}
       </div>
-      <div id="plan-shopping">
-        <SavedLists lists={lists} openId={openId} onOpen={setOpenId}
+      {openId && lists.find((x) => x.id === openId) && (
+        <ListModal list={lists.find((x) => x.id === openId)} onClose={() => setOpenId(null)}
           onChange={(l) => setLists((a) => (l.deleted ? a.filter((x) => x.id !== l.id) : a.map((x) => (x.id === l.id ? l : x))))} />
-      </div>
+      )}
       {naming && (
         <SaveListDialog defaultName={rangeText} count={buildShopping(entries, idx.data, lang).length} onClose={() => setNaming(false)}
           onSave={async (name) => {
             const items = buildShopping(entries, idx.data, lang).map((x) => ({ key: x.key, id: x.id, label: x.label, qty: fmtQty(x, t), n: x.recipes.size }))
             const row = await saveShoppingList({ name, from_day: from, to_day: to, items })
-            setLists((a) => [row, ...a]); setOpenId(row.id); setNaming(false)
-            setTimeout(() => document.getElementById('plan-shopping')?.scrollIntoView({ behavior: 'smooth' }), 80)
+            setLists((a) => [row, ...a]); setNaming(false); setOpenId(row.id)
           }} />
       )}
     </div>
