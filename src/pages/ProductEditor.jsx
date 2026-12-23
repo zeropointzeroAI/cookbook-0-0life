@@ -6,6 +6,8 @@ import { useI18n, LANGS } from '../lib/i18n.jsx'
 import { getItem, listCategories, uploadImage, imgUrl, imgFromPaste, isCoupangBanner, BANNER_WARN, imageFromClipboard } from '../lib/api.js'
 import { platformOf } from '../lib/ingredients.js'
 import { TrashIcon, PlusIcon } from '../components/Icons.jsx'
+import AiFill from '../components/AiFill.jsx'
+import { productPrompt } from '../lib/prompts.js'
 
 // 产品编辑（管理员）：名称 / 简介三语、品牌、价格、购买链接、图片、规格、分类、显示或隐藏、删除
 const L3 = () => ({ zh: '', en: '', ko: '' })
@@ -95,6 +97,23 @@ export default function ProductEditor() {
     <main className="max-w-3xl mx-auto px-4 sm:px-8 py-10 sm:py-14 pb-32">
       <Link to={`/products/${id}`} className="text-muted">← {t('editor.back')}</Link>
       <h1 className="font-serif text-[40px] sm:text-[52px] leading-tight mt-4">{t('pe.title')}</h1>
+
+      <div className="mt-6">
+        <AiFill
+          prompt={() => productPrompt({ name: title.ko || title.zh || title.en, url })}
+          hint='粘贴 AI 的回复，例如 {"title": {…}, "brand": "…", …}'
+          done="已填入 ✓ 检查下面的内容，再点「保存」"
+          onFill={(j) => {
+            const t3 = (o) => (o && typeof o === 'object' ? Object.fromEntries(['zh', 'en', 'ko'].filter((l) => typeof o[l] === 'string' && o[l].trim()).map((l) => [l, o[l].trim()])) : {})
+            setTitle((x) => ({ ...x, ...t3(j.title) }))
+            setSummary((x) => ({ ...x, ...t3(j.summary) }))
+            if (typeof j.brand === 'string' && j.brand.trim()) setBrand(j.brand.trim())
+            if (j.price != null && j.price !== '' && Number.isFinite(Number(String(j.price).replace(/[^\d.]/g, '')))) setPrice(String(j.price).replace(/[^\d.]/g, ''))
+            if (typeof j.image === 'string' && /^https?:/.test(j.image.trim()) && !isCoupangBanner(j.image)) setCover(j.image.trim())
+            if (typeof j.package === 'string' && j.package.trim()) setSpecs((s) => (s.some((x) => x.k === 'package') ? s.map((x) => (x.k === 'package' ? { ...x, v: j.package.trim() } : x)) : [...s, { k: 'package', v: j.package.trim() }]))
+          }} />
+        <p className="mt-2 text-[13px] text-muted">提示词会带上现在的产品名和购买链接；先填好链接再复制，AI 能读到商品页。</p>
+      </div>
 
       <div className="mt-6 flex flex-wrap items-center gap-2">
         <span className="text-sm text-muted">{t('editor.writingIn')}</span>
