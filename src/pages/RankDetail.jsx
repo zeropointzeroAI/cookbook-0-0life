@@ -80,7 +80,7 @@ function AdminPanel({ node, ingredientId, ranking, onSaved, mode = 'info', path 
   const [q, setQ] = useState('')
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState('')
-  const [aiOpen, setAiOpen] = useState(false)
+  const [detail, setDetail] = useState(false)
   const [np, setNp] = useState(null) // 新产品表单 { name, brand, price, url, image }
   const createProduct = async () => {
     const name = np.name.trim(); if (!name) return
@@ -144,11 +144,8 @@ function AdminPanel({ node, ingredientId, ranking, onSaved, mode = 'info', path 
         </div>
       </div>
       <div className="grid gap-2">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-[15px]">{t('hub.blurb')}</span>
-          <button type="button" onClick={() => setAiOpen((x) => !x)} className="h-9 px-3 rounded-lg border border-primary/60 bg-card hover:bg-white text-[14px]">✨ AI 写简介</button>
-        </div>
-        {aiOpen && (
+        <span className="text-[15px]">✨ AI 写简介{leaf ? ' / 怎么用 / 怎么挑 / 怎么保存' : ''}</span>
+        {(
           <div className="rounded-lg border border-line bg-card p-4 grid gap-3">
             <p className="text-[14px] text-muted">① 复制提示词 → ② 打开任一 AI 粘贴发送 → ③ 把 AI 的回复整段粘贴到下面，点「一键填入」</p>
             <div className="flex flex-wrap gap-2">
@@ -162,6 +159,15 @@ function AdminPanel({ node, ingredientId, ranking, onSaved, mode = 'info', path 
             </div>
           </div>
         )}
+      </div>
+      <button type="button" onClick={() => setDetail((x) => !x)} aria-expanded={detail}
+        className="flex items-center justify-between gap-3 py-2 border-t border-line text-left text-[15px] hover:text-primary">
+        <span>详细编辑（手动修改每种语言的内容）</span>
+        <span className="w-8 h-8 rounded-full border border-line grid place-items-center text-[20px] leading-none text-muted" aria-hidden>{detail ? '−' : '+'}</span>
+      </button>
+      {detail && <>
+      <div className="grid gap-2">
+        <span className="text-[15px]">{t('hub.blurb')}</span>
         {LANGS.map(({ code: l, label }) => (
           <BlurbField key={l} className={field} userId={user?.id} value={blurb[l] || ''} placeholder={label} onChange={(v) => setBlurb((b) => ({ ...b, [l]: v }))} />
         ))}
@@ -176,6 +182,7 @@ function AdminPanel({ node, ingredientId, ranking, onSaved, mode = 'info', path 
         </div>
       ))}
       {leaf && !hasTips && <p className="text-[14px] text-muted">要启用「怎么用 / 怎么挑 / 怎么保存」，请先在 Supabase 跑 0012_node_tips.sql。</p>}
+      </>}
       </>}
       {mode === 'rank' && (ingredientId ? (
         <div className="grid gap-2">
