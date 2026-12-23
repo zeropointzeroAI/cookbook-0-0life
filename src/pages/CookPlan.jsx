@@ -50,10 +50,11 @@ function RangePicker({ from, to, onApply, onClose }) {
     [t('plan.thisWeek'), monday(), addDays(monday(), 6)],
     [t('plan.next14'), today, addDays(today, 13)],
   ]
-  return (
+  const mobile = window.matchMedia('(max-width: 1023px)').matches
+  const view = (
     <>
-      <div className="fixed inset-0 z-30" onClick={onClose} aria-hidden />
-      <div role="dialog" aria-label={t('plan.pickDates')} className="absolute z-40 top-16 right-0 w-[700px] max-w-[calc(100vw-2rem)] bg-white border border-line rounded-2xl shadow-[0_24px_60px_rgba(32,25,20,.16)] px-5 sm:px-7 py-6">
+      <div className="fixed inset-0 z-30 max-lg:z-[60] max-lg:bg-black/55" onClick={onClose} aria-hidden />
+      <div role="dialog" aria-label={t('plan.pickDates')} className="absolute z-40 top-16 right-0 w-[700px] max-w-[calc(100vw-2rem)] max-lg:fixed max-lg:z-[61] max-lg:inset-x-4 max-lg:top-1/2 max-lg:-translate-y-1/2 max-lg:mx-auto max-lg:w-auto max-lg:max-h-[88dvh] max-lg:overflow-y-auto bg-white border border-line rounded-2xl shadow-[0_24px_60px_rgba(32,25,20,.16)] px-5 sm:px-7 py-6">
         <div className="flex flex-wrap gap-2 items-center">
           {pre.map(([label, x, y]) => <button key={label} onClick={() => preset(x, y)} className={pill(a === x && b === y)}>{label}</button>)}
           <span className="ml-auto flex gap-1">
@@ -98,6 +99,8 @@ function RangePicker({ from, to, onApply, onClose }) {
       </div>
     </>
   )
+  // 手机上挂到 body，保证居中在整个屏幕、盖住顶部栏
+  return mobile ? createPortal(view, document.body) : view
 }
 
 // 菜谱属于哪一餐：看它的用餐标签（早餐 / 正餐 / 点心；饮品算点心），没有就算正餐
@@ -350,12 +353,12 @@ function ListModal({ list, onChange, onClose }) {
         className="list-sheet w-full max-w-xl max-h-[88vh] overflow-y-auto bg-[#FBFAF6] rounded-2xl shadow-2xl">
         <div className="sticky top-0 bg-[#FBFAF6] flex items-center justify-end gap-1 px-3 pt-3 no-print">
           {view === 'menu'
-            ? <button onClick={() => setView('shop')} className="h-10 px-4 rounded-lg bg-primary text-white text-[15px] font-medium inline-flex items-center gap-2">
+            ? <button onClick={() => setView('shop')} className="h-11 flex-1 sm:flex-none sm:px-6 justify-center whitespace-nowrap px-4 rounded-lg bg-primary text-white text-[15px] font-medium inline-flex items-center gap-2">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01" /></svg>{t('plan.viewList')}
               </button>
-            : <button onClick={() => setView('menu')} className="h-10 px-4 rounded-lg border border-line bg-white text-[15px] inline-flex items-center gap-2">← {t('plan.viewMenu')}</button>}
-          <button onClick={print} className="h-10 px-4 mr-auto rounded-lg border border-line bg-white text-[15px] inline-flex items-center gap-2">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden><path d="M7 9V3h10v6M7 17H4v-7h16v7h-3M7 14h10v7H7z" /></svg>{t('plan.print')}
+            : <button onClick={() => setView('menu')} className="h-11 flex-1 sm:flex-none sm:px-6 justify-center whitespace-nowrap px-4 rounded-lg border border-line bg-white text-[15px] inline-flex items-center gap-2">← {t('plan.viewMenu')}</button>}
+          <button onClick={print} className="icon-btn shrink-0 sm:mr-auto" aria-label={t('plan.print')} data-tip={t('plan.print')}>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden><path d="M7 9V3h10v6M7 17H4v-7h16v7h-3M7 14h10v7H7z" /></svg>
           </button>
           <button onClick={rename} className="icon-btn" aria-label={t('plan.rename')} data-tip={t('plan.rename')}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M4 20h4L19 9l-4-4L4 16z" /><path d="m13.5 6.5 4 4" /></svg></button>
           <button onClick={remove} className="icon-btn" aria-label={t('plan.deleteList')} data-tip={t('plan.deleteList')}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round" aria-hidden><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg></button>
