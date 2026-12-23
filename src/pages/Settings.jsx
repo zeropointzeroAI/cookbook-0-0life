@@ -8,6 +8,7 @@ import AvatarEditor from '../components/AvatarEditor.jsx'
 import Avatar from '../components/Avatar.jsx'
 import Flag from '../components/Flag.jsx'
 import { ALLERGENS, useAllergy } from '../lib/allergy.js'
+import { AI_SITES, extractJson, allergyScanPrompt } from '../lib/prompts.js'
 
 // 设置：头像（像素）、昵称、@用户名、国家（国旗）、一句话介绍；以后的「过敏食物替换」也放这里
 export default function Settings() {
@@ -130,6 +131,7 @@ function AllergySection() {
             )
           })}
         </div>
+        <AllergyScan onApply={(codes) => save({ allergies: [...new Set([...a.allergies, ...codes])] })} />
         <label className="flex items-start justify-between gap-4 pt-4 border-t border-line cursor-pointer">
           <span><span className="block text-[16px]">{t('set.autoSwap')}</span><span className="block text-[13px] text-muted mt-1">{t('set.autoSwapHint')}</span></span>
           <input type="checkbox" role="switch" className="sr-only peer" checked={a.autoSwap} onChange={(e) => save({ autoSwap: e.target.checked })} />
@@ -138,5 +140,54 @@ function AllergySection() {
         <p className="text-[13px] text-muted">{t('set.allergyNote')}{saved && <span className="ml-2 text-[#3F5A2E]">{t('set.saved')}</span>}{err && <span className="ml-2 text-primary">{err}</span>}</p>
       </div>
     </section>
+  )
+}
+
+// 从过敏检查结果识别：复制提示词 → 发给自己的 AI（附检查单照片）→ 把回复粘贴回来 → 预览后勾上
+function AllergyScan({ onApply }) {
+  const { t, lang } = useI18n()
+  const [open, setOpen] = useState(false)
+  const [copied, setCopied] = useState(false)
+  const [paste, setPaste] = useState('')
+  const [res, setRes] = useState(null)
+  const [msg, setMsg] = useState('')
+  const codes = ALLERGENS.map(([c]) => c)
+  const name = (c) => { const n = ALLERGENS.find(([x]) => x === c)?.[1]; return n?.[lang] || n?.en || c }
+  function read() {
+    setMsg('')
+    try {
+      const j = extractJson(paste)
+      const list = [...new Set([...(j.allergens ?? []), ...(j.found ?? []).map((f) => f.code)])].filter((c) => codes.includes(c))
+      setRes({ list, found: j.found ?? [], unsure: j.unsure ?? [] })
+      if (!list.length) setMsg(t('scan.none'))
+    } catch { setMsg(t('scan.bad')) }
+  }
+  if (!open) return <button type="button" onClick={() => setOpen(true)} className="justify-self-start btn-outline min-h-11">📋 {t('scan.open')}</button>
+  return (
+    <div className="rounded-xl border border-line bg-bg/60 p-4 grid gap-3">
+      <p className="text-[15px] font-medium">{t('scan.open')}</p>
+      <ol className="text-[14px] text-muted list-decimal pl-5 grid gap-1">
+        <li>{t('scan.s1')}</li><li>{t('scan.s2')}</li><li>{t('scan.s3')}</li>
+      </ol>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className="btn-primary min-h-10" onClick={async () => { await navigator.clipboard.writeText(allergyScanPrompt(lang)); setCopied(true); setTimeout(() => setCopied(false), 1500) }}>{copied ? t('scan.copied') : t('scan.copy')}</button>
+        {AI_SITES.map((s) => <a key={s.name} href={s.url} target="_blank" rel="noopener" className="btn-outline min-h-10">{s.name} ↗</a>)}
+      </div>
+      <textarea rows={4} className="input !h-auto py-2 resize-y" value={paste} onChange={(e) => { setPaste(e.target.value); setRes(null) }} placeholder={t('scan.ph')} aria-label={t('scan.ph')} />
+      <div className="flex flex-wrap items-center gap-3">
+        <button type="button" className="btn-outline min-h-10" disabled={!paste.trim()} onClick={read}>{t('scan.read')}</button>
+        <button type="button" className="text-[14px] text-muted underline underline-offset-4" onClick={() => { setOpen(false); setRes(null); setPaste('') }}>{t('av.cancel')}</button>
+        {msg && <span className="text-[14px] text-primary" aria-live="polite">{msg}</span>}
+      </div>
+      {res && res.list.length > 0 && (
+        <div className="rounded-lg bg-card border border-line p-3 grid gap-2">
+          <p className="text-[14px]">{t('scan.found')}</p>
+          <div className="flex flex-wrap gap-2">{res.list.map((c) => <span key={c} className="rounded-full bg-primary/10 border border-primary text-primary text-[14px] px-3 py-1">{name(c)}</span>)}</div>
+          {res.found.length > 0 && <p className="text-[12px] text-muted">{res.found.map((f) => `${f.item}${f.class ? ` (${f.class})` : ''}`).join(' · ')}</p>}
+          {res.unsure.length > 0 && <p className="text-[12px] text-primary">{t('scan.unsure')}: {res.unsure.join('、')}</p>}
+          <button type="button" className="btn-primary min-h-10 justify-self-start" onClick={() => { onApply(res.list); setOpen(false); setRes(null); setPaste('') }}>{t('scan.apply')}</button>
+        </div>
+      )}
+    </div>
   )
 }
