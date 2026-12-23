@@ -17,6 +17,18 @@ const Pixel = ({ icon, size = 56 }) => icon
   ? <img src={spriteURL(icon.split(',')[0])} alt="" width={size} height={size} style={{ imageRendering: 'pixelated' }} />
   : null
 
+// 多个图标（大类）：和泡泡页一样排成 2×2，一个图标就单独居中
+const PixelCluster = ({ icon, size = 88 }) => {
+  const list = (icon || '').split(',').map((x) => x.trim()).filter(Boolean).slice(0, 4)
+  if (list.length < 2) return <Pixel icon={icon} size={size} />
+  const s = Math.round(size * 0.62)
+  return (
+    <span className="grid grid-cols-2 gap-x-3 gap-y-2 place-items-center">
+      {list.map((x) => <img key={x} src={spriteURL(x)} alt="" width={s} height={s} style={{ imageRendering: 'pixelated' }} />)}
+    </span>
+  )
+}
+
 // 圆形食材格：照片 → 像素图标；下面是名字和英文名
 function Tile({ n }) {
   const { pick, lang } = useI18n()
@@ -319,7 +331,7 @@ export default function RankDetail() {
 
       <div className="mt-6 flex flex-col sm:flex-row sm:items-start gap-5 sm:gap-10">
         <span className="w-36 h-36 sm:w-56 sm:h-56 shrink-0 rounded-full overflow-hidden bg-[#F3F2EF] border border-line grid place-items-center">
-          {photo ? <img src={imgUrl(photo)} alt="" className="w-full h-full object-cover" /> : <Pixel icon={node.icon} size={88} />}
+          {photo ? <img src={imgUrl(photo)} alt="" className="w-full h-full object-cover" /> : <PixelCluster icon={node.icon} size={88} />}
         </span>
         <div className="min-w-0">
           {leaf && parent && path.length > 1
