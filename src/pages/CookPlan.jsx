@@ -4,9 +4,9 @@ import { createPortal } from 'react-dom'
 import { useI18n } from '../lib/i18n.jsx'
 import { useAuth } from '../lib/auth.jsx'
 import { useAsync } from '../lib/useAsync.js'
-import { listPlan, addPlanEntry, updatePlanEntry, deletePlanEntry, copyPlan, ymd, listShoppingLists, saveShoppingList, updateShoppingList, deleteShoppingList, listItems, listUserBookmarks, listUserRecipes, getItem, imgUrl } from '../lib/api.js'
-import { loadIngredientIndex, parseLine, segment } from '../lib/ingredients.js'
-import { toBase, parseAmount } from '../lib/cost.js'
+import { listPlan, addPlanEntry, updatePlanEntry, deletePlanEntry, copyPlan, ymd, listShoppingLists, saveShoppingList, updateShoppingList, deleteShoppingList, getIngredientRankings, listItems, listUserBookmarks, listUserRecipes, getItem, imgUrl } from '../lib/api.js'
+import { loadIngredientIndex, parseLine, segment, platformOf, PLATFORM_LABEL } from '../lib/ingredients.js'
+import { toBase, parseAmount, parsePackage } from '../lib/cost.js'
 import { CalendarPlusIcon } from '../components/Icons.jsx'
 
 // My Cook Plan：一列排下来的每日计划（早餐 / 正餐 / 点心）+ 像订机票一样选日期范围 + 自动汇总购物清单 + 打印 + 复制上一段
@@ -138,7 +138,7 @@ function RecipeGrid({ onAdd, activeLabel }) {
   const list = needle ? src.filter((r) => JSON.stringify(r.title).toLowerCase().includes(needle)) : src
   const pill = (on) => `h-10 px-5 rounded-full text-[15px] ${on ? 'bg-ink text-white' : 'border border-line bg-white'}`
   return (
-    <section className="flex-[999_1_560px] min-w-0 no-print">
+    <section className="min-w-0 no-print max-lg:order-2">
       <div className="flex flex-wrap gap-2 items-center">
         {[['mine', t('plan.mine')], ['saved', t('plan.saved')], ['all', t('plan.all')]].map(([k, label]) => <button key={k} onClick={() => setTab(k)} className={pill(tab === k)}>{label}</button>)}
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('plan.search')} className="ml-auto h-10 w-full sm:w-56 rounded-full border border-line bg-white px-4 text-[15px]" />
@@ -285,6 +285,24 @@ function ListModal({ list, onChange, onClose }) {
     await deleteShoppingList(list.id); onChange({ id: list.id, deleted: true }); onClose()
   }
   const print = () => { document.body.classList.add('print-list'); setTimeout(() => window.print(), 30) }
+  // 每样食材：排行榜第一名的商品 → 购买按钮；按总用量算要买几包
+  const ids = [...new Set(list.items.map((x) => x.id).filter(Boolean))].sort()
+  const rank = useAsync(() => getIngredientRankings(ids).catch(() => new Map()), [ids.join(',')])
+  const money = (v) => new Intl.NumberFormat(locale(lang), { style: 'currency', currency: 'KRW', maximumFractionDigits: 0 }).format(Math.round(v))
+  const buyOf = (x) => {
+    const best = x.id && rank.data?.get(x.id)?.[0]
+    const prod = best?.product, url = prod?.product?.affiliate_url
+    if (!url) return null
+    const price = Number(prod.product.price) || 0
+    const pkg = best.package_grams ? { kind: 'mass', value: Number(best.package_grams) } : parsePackage(Object.values(prod.title || {}).join(' ') + ' ' + (prod.product.specs?.package || ''))
+    let packs = 1
+    if (pkg?.kind === 'mass' && x.mass && pkg.value) packs = Math.max(1, Math.ceil(x.mass / pkg.value))
+    else if (pkg?.kind === 'count' && x.count && pkg.value) packs = Math.max(1, Math.ceil(x.count / pkg.value))
+    return { url, price, packs, label: PLATFORM_LABEL[platformOf(url)] || 'Buy' }
+  }
+  const buys = Object.fromEntries(list.items.map((x) => [x.key, buyOf(x)]))
+  const toBuy = list.items.filter((x) => !(list.checked || []).includes(x.key) && buys[x.key]?.price)
+  const total = toBuy.reduce((a, x) => a + buys[x.key].price * buys[x.key].packs, 0)
   const range = list.from_day && list.to_day ? `${parse(list.from_day).toLocaleDateString(locale(lang), { month: 'short', day: 'numeric' })} – ${parse(list.to_day).toLocaleDateString(locale(lang), { month: 'short', day: 'numeric' })}` : ''
   const left = list.items.length - (list.checked || []).length
   return createPortal(
@@ -313,10 +331,23 @@ function ListModal({ list, onChange, onClose }) {
                     {x.label}{x.n > 1 && <span className="ml-2 text-[12px] text-muted">· {t('plan.inN').replace('{n}', x.n)}</span>}
                   </span>
                   <span className={`font-mono text-[14px] tabular-nums whitespace-nowrap ${done ? 'text-muted' : ''}`}>{x.qty}</span>
+                  {buys[x.key] && (
+                    <a href={buys[x.key].url} target="_blank" rel="sponsored noopener noreferrer"
+                      className={`no-print shrink-0 inline-flex items-center gap-1.5 min-h-8 px-3 rounded-full text-[13px] whitespace-nowrap ${done ? 'bg-line text-muted' : 'bg-primary text-white hover:brightness-95'}`}>
+                      {buys[x.key].label}{buys[x.key].price ? <span className="opacity-90">{money(buys[x.key].price)}</span> : null}{buys[x.key].packs > 1 && <span>×{buys[x.key].packs}</span>}
+                    </a>
+                  )}
                 </li>
               )
             })}
           </ul>
+          {total > 0 && (
+            <div className="mt-5 flex items-baseline justify-between gap-4">
+              <span className="text-[14px] text-muted">{t('plan.buyTotal').replace('{n}', toBuy.length)}</span>
+              <span className="font-serif text-[26px] text-primary whitespace-nowrap">≈ {money(total)}</span>
+            </div>
+          )}
+          {Object.values(buys).some(Boolean) && <p className="mt-3 text-[12px] text-muted no-print">{t('ingredient.affiliateNote')}</p>}
         </div>
       </div>
     </div>,
@@ -395,10 +426,10 @@ export function CookPlanBody({ compact = false }) {
     <div className="plan-page">
       <p className="hidden print:block font-serif text-[22px] mb-3">My Cook Plan · {rangeText}</p>
       <ListIndex lists={lists} onOpen={setOpenId} />
-      <div className="flex flex-wrap gap-10 items-start relative">
+      <div className="flex flex-col gap-8 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(340px,400px)] lg:gap-10 items-start relative">
         <RecipeGrid onAdd={(r) => add(activeDay, { id: r.id, servings: r.recipe?.servings, slot: slotOf(r) })} activeLabel={dLabel(activeDay)} />
 
-        <aside aria-label={t('plan.title')} className={`max-lg:order-first max-lg:w-full min-w-0 flex-[1_1_360px] ${compact ? '' : 'max-w-[420px]'} border border-line rounded-2xl bg-white p-5 print:border-0 print:p-0 print:max-w-none`}>
+        <aside aria-label={t('plan.title')} className={`max-lg:order-1 w-full min-w-0 lg:sticky lg:top-[124px] lg:max-h-[calc(100vh-140px)] lg:overflow-y-auto border border-line rounded-2xl bg-white p-5 print:border-0 print:p-0 print:max-w-none print:max-h-none`}>
           <div className="flex items-center gap-1.5 no-print">
             <button onClick={() => setRange(addDays(from, -len), addDays(to, -len))} aria-label={t('plan.prev')} className="w-9 h-9 rounded-full text-muted text-[18px] hover:bg-bg">‹</button>
             <button onClick={() => setPicker((x) => !x)} aria-expanded={picker} className="flex-1 h-11 rounded-full border border-line bg-bg text-[16px] font-medium flex items-center justify-center gap-2">
@@ -470,7 +501,7 @@ export function CookPlanBody({ compact = false }) {
       {naming && (
         <SaveListDialog defaultName={rangeText} count={buildShopping(entries, idx.data, lang).length} onClose={() => setNaming(false)}
           onSave={async (name) => {
-            const items = buildShopping(entries, idx.data, lang).map((x) => ({ key: x.key, id: x.id, label: x.label, qty: fmtQty(x, t), n: x.recipes.size }))
+            const items = buildShopping(entries, idx.data, lang).map((x) => ({ key: x.key, id: x.id, label: x.label, qty: fmtQty(x, t), n: x.recipes.size, mass: Math.round(x.mass) || 0, count: Math.round(x.count * 10) / 10 || 0 }))
             const row = await saveShoppingList({ name, from_day: from, to_day: to, items })
             setLists((a) => [row, ...a]); setNaming(false); setOpenId(row.id)
           }} />
