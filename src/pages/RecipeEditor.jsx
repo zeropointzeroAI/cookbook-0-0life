@@ -3,13 +3,13 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase.js'
 import { useAuth } from '../lib/auth.jsx'
 import { useI18n, LANGS } from '../lib/i18n.jsx'
-import { getItem, listCategories, listTags, setItemTags, uploadImage, imgUrl } from '../lib/api.js'
+import { getItem, listCategories, listTags, setItemTags, uploadImage, imgUrl, imageFromClipboard } from '../lib/api.js'
 import { suggestDietTags, mealTagFromCategory } from '../lib/tagSuggest.js'
 import { loadIngredientIndex, lineIngredientIds } from '../lib/ingredients.js'
 import { parseLine } from '../lib/ingredients.js'
 import { parsePasted, importFromUrl, imageFile } from '../lib/recipeImport.js'
 import { parseVideo, youtubeId } from '../lib/video.js'
-import { AI_SITES, recipeCreatePrompt } from '../lib/prompts.js'
+import { AI_SITES, IMAGE_AI_SITES, recipeCreatePrompt, coverImagePrompt } from '../lib/prompts.js'
 import { StepImages, SegmentMarker } from '../components/StepMedia.jsx'
 import { ArrowUpIcon, ArrowDownIcon, TrashIcon, PlusIcon } from '../components/Icons.jsx'
 
@@ -83,9 +83,11 @@ export default function RecipeEditor() {
   const [msg, setMsg] = useState(null) // { type: 'error'|'ok', text }
   const [paste, setPaste] = useState(null)
   const fileRef = useRef(null)
+  const coverRef2 = useRef(null) // AI 区里的「上传封面」（详细编辑收起时也能用）
   const [imp, setImp] = useState({ open: !editing, text: '', url: '' })
   const [ask, setAsk] = useState('') // 想做的菜名 / 网址
   const [copied, setCopied] = useState(false)
+  const [imgCopied, setImgCopied] = useState(false)
   const [filled, setFilled] = useState('')
   const [detail, setDetail] = useState(editing) // 新建时默认收起，编辑已有菜谱时展开
   const [segOpen, setSegOpen] = useState(null) // 正在标视频片段的步骤
@@ -344,6 +346,24 @@ export default function RecipeEditor() {
         <div className="flex flex-wrap items-center gap-3">
           <button type="button" className="btn-outline min-h-11 px-5 border-primary/60" disabled={!imp.text.trim() || !!busy} onClick={importText}>{t('ai.fill')}</button>
           {filled && <span className="text-[14px] text-[#3F5A2E]">✓ {filled}</span>}
+        </div>
+        <div className="border-t border-line pt-4 grid gap-3">
+          <span className="text-sm font-medium">🖼 {t('ai.coverTitle')}</span>
+          <p className="text-[13px] text-muted">{t('ai.coverSteps')}</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" className="btn-outline min-h-11 px-4 border-primary/60" disabled={!(title.zh || title.en || title.ko || ask.trim())}
+              onClick={async () => {
+                const dish = [title.zh, title.en].filter(Boolean).join(' / ') || title.ko || ask.trim()
+                const names = ings.filter((x) => !x.group).map((x) => x.name.zh || x.name.en || x.name.ko)
+                await navigator.clipboard.writeText(coverImagePrompt({ dish, ingredients: names })); setImgCopied(true); setTimeout(() => setImgCopied(false), 1500)
+              }}>{imgCopied ? t('ai.copied') : t('ai.coverCopy')}</button>
+            {IMAGE_AI_SITES.map((a) => <a key={a.name} href={a.url} target="_blank" rel="noopener" className="btn-outline min-h-11">{t('ai.open')} {a.name} ↗</a>)}
+            <button type="button" className="btn-outline min-h-11" disabled={!!busy} onClick={() => coverRef2.current?.click()}>{busy === 'upload' ? t('common.loading') : t('ai.coverUpload')}</button>
+            <input ref={coverRef2} type="file" accept="image/*" hidden onChange={(e) => { onCover(e.target.files?.[0]); e.target.value = '' }} />
+            {cover && <img src={imgUrl(cover)} alt="" className="h-11 aspect-video object-cover rounded-md border border-line" />}
+          </div>
+          <input className="input text-[13px]" placeholder={t('ai.coverPaste')} value=""
+            onPaste={(e) => { const f = imageFromClipboard(e); if (f) { e.preventDefault(); onCover(f) } }} onChange={() => {}} />
         </div>
       </section>
 

@@ -187,3 +187,22 @@ ${RECIPE_RULES}
   ]
 }`
 }
+
+// 菜谱封面图：给会画图的 AI（ChatGPT / Gemini / 豆包）生成 16:9 极简背景的菜品照片
+export const IMAGE_AI_SITES = AI_SITES.filter((a) => a.name !== 'Claude')
+export function coverImagePrompt({ dish, ingredients = [] }) {
+  const ing = ingredients.filter(Boolean).slice(0, 8).join('、')
+  return `请直接生成一张图片（不要只给文字描述）：
+
+菜品：${dish || '（菜名）'}
+${ing ? `主要食材：${ing}\n` : ''}
+画面要求：
+- 横版 16:9。
+- 真实的美食摄影照片风格，不要插画、不要卡通、不要 3D 渲染。
+- 极简背景：纯色或几乎纯色的暖米白色背景（接近 #FAF7F1），干净无杂物，可以有很淡的自然阴影。
+- 菜品装在简单的白色或浅色餐具里，放在画面中间偏下，周围留大量空白。
+- 柔和的自然侧光，颜色真实、诱人，不要过度饱和。
+- 45° 俯拍或正上方俯拍。
+- 画面里不要出现任何文字、logo、水印、手或人。
+- 菜的样子要符合这道菜真实的做法，不要加菜谱里没有的配料。`
+}
