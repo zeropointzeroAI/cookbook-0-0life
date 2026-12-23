@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useI18n } from '../lib/i18n.jsx'
-import { listForReview, listAllNodes, listAllIngredients, deleteIngredient, missingLangs, listTags, setItemTags } from '../lib/api.js'
+import { listForReview, listAllNodes, listAllIngredients, deleteIngredient, missingLangs, listTags, setItemTags, addIngredientToLibrary, setIngredientReviewed } from '../lib/api.js'
 import { loadIngredientIndex, lineIngredientIds, resetIngredientIndex } from '../lib/ingredients.js'
 import { suggestDietTags } from '../lib/tagSuggest.js'
 import { recipeFixPrompt, AI_SITES } from '../lib/prompts.js'
@@ -41,9 +41,49 @@ function Copy({ text, label }) {
   )
 }
 
+function FreshRow({ ing, cats, onDone, setMsg }) {
+  const { pick } = useI18n()
+  const [cat, setCat] = useState('')
+  const [slug, setSlug] = useState('')
+  const [busy, setBusy] = useState(false)
+  const n = ing.name || {}
+  const add = async () => {
+    const parent = cats.find((c) => c.id === cat); if (!parent) return
+    setBusy(true)
+    try { setSlug(await addIngredientToLibrary(ing, parent)) } catch (e) { setMsg(e.message) }
+    setBusy(false)
+  }
+  return (
+    <li className="card px-4 py-3 flex flex-wrap items-center gap-x-3 gap-y-2">
+      <span className="min-w-0 flex-1">
+        <span className="font-medium">{pick(n) || ing.name_key}</span>
+        <span className="ml-2 text-[13px] text-muted">{[n.zh, n.en, n.ko].filter(Boolean).join(' · ') || ing.name_key}</span>
+        {ing.review && <span className="ml-2 text-[12px] px-2 py-0.5 rounded-full bg-[#F6E3D3] text-[#8E3F22]">来自菜谱</span>}
+        {ing.source_item && <Link to={`/recipes/${ing.source_item}`} className="ml-2 text-[13px] underline text-muted">看菜谱</Link>}
+      </span>
+      {slug ? (
+        <Link to={`/products/c/${slug}`} className="btn-primary min-h-9 text-sm">打开，填内容 →</Link>
+      ) : (
+        <>
+          <select className="input !min-h-9 !py-1 !w-auto text-sm" value={cat} onChange={(e) => setCat(e.target.value)} aria-label="分类">
+            <option value="">选分类…</option>
+            {cats.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
+          </select>
+          <button className="btn-primary min-h-9 text-sm" disabled={!cat || busy} onClick={add}>加入食材库</button>
+          {<button className="btn-outline min-h-9 text-sm" onClick={async () => { await setIngredientReviewed(ing.id).catch((e) => setMsg(e.message)); onDone() }}>先不加</button>}
+          <button className="btn-outline min-h-9 text-sm" onClick={async () => {
+            if (!window.confirm(`删除「${pick(n) || ing.name_key}」？菜谱内容不受影响。`)) return
+            try { await deleteIngredient(ing.id); onDone() } catch (e) { setMsg(e.message) }
+          }}>不是食材，删除</button>
+        </>
+      )}
+    </li>
+  )
+}
+
 export default function ReviewQueue() {
   const { pick } = useI18n()
-  const [tab, setTab] = useState('recipe')
+  const [tab, setTab] = useState('fresh')
   const [data, setData] = useState(null)
   const [msg, setMsg] = useState('')
   const [tick, setTick] = useState(0)
@@ -68,7 +108,11 @@ export default function ReviewQueue() {
       return { ...n, issues: iss }
     }).filter((n) => n.issues.length)
     const ings = data.ings.filter((i) => !i.merged_into && junk(i))
-    return { recipe: withIssues('recipe'), product: withIssues('product'), node: nodes, ing: ings }
+    // 新食材：标成待整理（review）、还没有食材库页面的食材
+    const linked = new Set(data.nodes.map((n) => n.ingredient_id).filter(Boolean))
+    const fresh = data.ings.filter((i) => !i.merged_into && !/[0-9：:]|适量|少许/.test(i.name_key) && i.review && !linked.has(i.id))
+      .sort((a, b) => (b.review ? 1 : 0) - (a.review ? 1 : 0) || String(b.created_at || '').localeCompare(String(a.created_at || '')))
+    return { recipe: withIssues('recipe'), product: withIssues('product'), node: nodes, ing: ings, fresh }
   }, [data])
 
   // 按食材重新计算所有菜谱的饮食标签
@@ -93,7 +137,12 @@ export default function ReviewQueue() {
   }
 
   if (!lists) return <p className="mt-4 text-muted">{msg || '加载中…'}</p>
-  const tabs = [['recipe', '菜谱'], ['product', '产品'], ['node', '食材分类'], ['ing', '食材表']]
+  // 可以放食材的分类：食物里有下一层的节点（蔬菜 / 绿色 / 谷物 …）
+  const hasKids = new Set(data.nodes.map((n) => n.parent_id))
+  const byId = new Map(data.nodes.map((n) => [n.id, n]))
+  const cats = data.nodes.filter((n) => n.domain === 'food' && n.parent_id && hasKids.has(n.id))
+    .map((n) => { const p = byId.get(n.parent_id); return { ...n, label: `${p?.parent_id ? pick(p.name) + ' / ' : ''}${pick(n.name)}` } })
+  const tabs = [['fresh', '新食材'], ['recipe', '菜谱'], ['product', '产品'], ['node', '食材分类'], ['ing', '食材表']]
   const row = 'card px-4 py-3 flex flex-wrap items-center gap-x-4 gap-y-2'
   const chip = 'text-[13px] px-2 py-0.5 rounded-full bg-[#F6E3D3] text-[#8E3F22]'
 
@@ -144,6 +193,10 @@ export default function ReviewQueue() {
             }}>删除</button>
           </li>
         ))}
+        {tab === 'fresh' && (
+          <li className="text-[14px] text-muted px-1 pb-1">菜谱里出现、但食材库还没有页面的食材。选好分类点「加入食材库」，再点「打开」用 ✨ AI 写简介、加照片。</li>
+        )}
+        {tab === 'fresh' && lists.fresh.map((i) => <FreshRow key={i.id} ing={i} cats={cats} onDone={() => setTick((x) => x + 1)} setMsg={setMsg} />)}
         {lists[tab].length === 0 && <li className="card px-4 py-6 text-muted">这一类都整理好了。</li>}
       </ul>
       <p className="mt-3 text-[13px] text-muted">打开 AI：{AI_SITES.map((s) => <a key={s.name} href={s.url} target="_blank" rel="noopener" className="underline mr-3">{s.name}</a>)}</p>
