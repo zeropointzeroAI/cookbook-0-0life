@@ -5,6 +5,7 @@ import { useAuth } from '../lib/auth.jsx'
 import { useAsync } from '../lib/useAsync.js'
 import { getRankNode, getIngredient, getRecipesUsingNames, listItems, updateRankNode, saveIngredientRanking, uploadImage, imgUrl } from '../lib/api.js'
 import { RichBlurb, BlurbField } from '../components/RichBlurb.jsx'
+import { AI_SITES, blurbPrompt, extractJson } from '../lib/prompts.js'
 import { spriteURL } from '../lib/sprites.js'
 import { Price, RecipeCard } from '../components/Cards.jsx'
 import { ArrowUpIcon, ArrowDownIcon, TrashIcon, PencilIcon } from '../components/Icons.jsx'
@@ -48,7 +49,7 @@ function RankCard({ product, n }) {
 }
 
 // 管理员：照片 + 三语简介 + 排行（↑↓ 调名次、搜索加入、移除）
-function AdminPanel({ node, ingredientId, ranking, onSaved, mode = 'info' }) {
+function AdminPanel({ node, ingredientId, ranking, onSaved, mode = 'info', path = [], leaf = true }) {
   const { t, pick } = useI18n()
   const { user } = useAuth()
   const [image, setImage] = useState(node.image_url || '')
@@ -58,6 +59,19 @@ function AdminPanel({ node, ingredientId, ranking, onSaved, mode = 'info' }) {
   const [q, setQ] = useState('')
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState('')
+  const [aiOpen, setAiOpen] = useState(false)
+  const [paste, setPaste] = useState('')
+  const [copied, setCopied] = useState(false)
+  const [aiMsg, setAiMsg] = useState('')
+  const copyPrompt = async () => { await navigator.clipboard.writeText(blurbPrompt(node, path, leaf, blurb)); setCopied(true); setTimeout(() => setCopied(false), 1500) }
+  const fillFromAi = () => {
+    try {
+      const j = extractJson(paste)
+      const next = { ...blurb }
+      ;['zh', 'en', 'ko'].forEach((l) => { if (typeof j[l] === 'string' && j[l].trim()) next[l] = j[l].replace(/\\n/g, '\n').trim() })
+      setBlurb(next); setPaste(''); setAiMsg('已填入 ✓ 检查一下再点「保存」')
+    } catch { setAiMsg('没读到 JSON，请把 AI 回复的整段粘贴进来') }
+  }
   useEffect(() => { listItems({ type: 'product', limit: 500, drafts: true }).then(setAll).catch(() => {}) }, [])
 
   const move = (k, d) => setList((a) => { const b = [...a]; const j = k + d; if (j < 0 || j >= b.length) return a; [b[k], b[j]] = [b[j], b[k]]; return b })
@@ -85,7 +99,24 @@ function AdminPanel({ node, ingredientId, ranking, onSaved, mode = 'info' }) {
         </div>
       </div>
       <div className="grid gap-2">
-        <span className="text-[15px]">{t('hub.blurb')}</span>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-[15px]">{t('hub.blurb')}</span>
+          <button type="button" onClick={() => setAiOpen((x) => !x)} className="h-9 px-3 rounded-lg border border-primary/60 bg-card hover:bg-white text-[14px]">✨ AI 写简介</button>
+        </div>
+        {aiOpen && (
+          <div className="rounded-lg border border-line bg-card p-4 grid gap-3">
+            <p className="text-[14px] text-muted">① 复制提示词 → ② 打开任一 AI 粘贴发送 → ③ 把 AI 的回复整段粘贴到下面，点「一键填入」</p>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" onClick={copyPrompt} className="h-10 px-4 rounded-lg bg-primary text-white text-[14px]">{copied ? '已复制 ✓' : '复制提示词'}</button>
+              {AI_SITES.map((a) => <a key={a.name} href={a.url} target="_blank" rel="noopener" className="h-10 px-3 rounded-lg border border-line bg-white hover:bg-card text-[14px] inline-flex items-center">打开 {a.name} ↗</a>)}
+            </div>
+            <textarea rows={4} className={`${field} resize-y`} value={paste} onChange={(e) => setPaste(e.target.value)} placeholder='粘贴 AI 的回复，例如 {"zh": "…", "en": "…", "ko": "…"}' />
+            <div className="flex items-center gap-3">
+              <button type="button" disabled={!paste.trim()} onClick={fillFromAi} className="h-10 px-4 rounded-lg border border-primary/60 bg-white text-[14px] disabled:opacity-50">一键填入</button>
+              {aiMsg && <span className="text-[14px] text-muted">{aiMsg}</span>}
+            </div>
+          </div>
+        )}
         {LANGS.map(({ code: l, label }) => (
           <BlurbField key={l} className={field} userId={user?.id} value={blurb[l] || ''} placeholder={label} onChange={(v) => setBlurb((b) => ({ ...b, [l]: v }))} />
         ))}
@@ -185,7 +216,7 @@ export default function RankDetail() {
       </div>
 
       {editing === 'info' && isAdmin && !ing.loading && (
-        <AdminPanel key={node.id + tick} mode="info" node={node} ingredientId={node.ingredient_id} ranking={ranking} onSaved={() => { setTick((x) => x + 1); setEditing(null); window.scrollTo({ top: 0, behavior: 'smooth' }) }} />
+        <AdminPanel key={node.id + tick} mode="info" path={path} leaf={leaf} node={node} ingredientId={node.ingredient_id} ranking={ranking} onSaved={() => { setTick((x) => x + 1); setEditing(null); window.scrollTo({ top: 0, behavior: 'smooth' }) }} />
       )}
 
       {children.length > 0 && (

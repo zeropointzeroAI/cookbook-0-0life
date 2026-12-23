@@ -87,3 +87,23 @@ export function extractJson(text) {
   const end = s.lastIndexOf(close)
   return JSON.parse(s.slice(start, end + 1).replace(/\/\/[^\n"]*$/gm, ''))
 }
+
+// 食材 / 分类简介：让 AI 写三语简介，粘贴回来一键填入
+export function blurbPrompt(node, path = [], leaf = true, current = {}) {
+  const n = node.name || {}
+  const where = path.map((p) => p.name?.zh || p.name?.en).filter(Boolean).join(' › ')
+  const has = ['zh', 'en', 'ko'].some((l) => current[l]?.trim())
+  return `你是 0.0_Cook 网站（无糖、零添加的健康家常菜谱网站）的编辑。请为下面这个${leaf ? '食材' : '食材分类'}写一段简介。
+
+名称：${n.zh || ''} / ${n.en || ''} / ${n.ko || ''}
+所在分类：${where || '食材库'}
+${has ? `现有简介（可以在此基础上改写、补充）：\n${JSON.stringify(current, null, 2)}\n` : ''}
+要求：
+- 三种语言都要写：zh（简体中文）、en（英文）、ko（韩文），意思一致，自然口语，不要直译腔。
+- ${leaf ? '写 2–4 段：它的特点和营养亮点、怎么挑选、怎么保存、最适合的做法或搭配。每段 1–2 句。' : '写 1 句话，概括这一类食材怎么吃更健康。'}
+- 每段之间用 \\n 换行；需要强调的词用 **加粗**（每段最多一处）。
+- 不推荐任何含糖或含添加剂的吃法；需要甜味时写阿洛酮糖（en: allulose，ko: 알룰로스）；酱油写酿造酱油（en: brewed soy sauce，ko: 양조간장）。
+- 不写夸大的功效（不说“治疗”“排毒”等）。
+- 只输出一段 JSON，不要任何解释：
+{"zh": "", "en": "", "ko": ""}`
+}
