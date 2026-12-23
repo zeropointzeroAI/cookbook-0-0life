@@ -413,7 +413,8 @@ export function CookPlanBody({ compact = false }) {
   const today = ymd(new Date())
   const [active, setActive] = useState(null)
   const [sheet, setSheet] = useState(false) // 手机：点日期后底部弹出这一天的菜
-  const activeDay = active && active >= from && active <= to ? active : (today >= from && today <= to ? today : from)
+  // 一开始不选日期：先点右边的日期，再点菜谱卡片上的 +
+  const activeDay = active && active >= from && active <= to ? active : null
   const entries = plan.data || []
   const reload = () => setTick((x) => x + 1)
   const say = (m) => { setMsg(m); setTimeout(() => setMsg(''), 2200) }
@@ -462,7 +463,7 @@ export function CookPlanBody({ compact = false }) {
       <p className="hidden print:block font-serif text-[22px] mb-3">My Cook Plan · {rangeText}</p>
       <ListIndex lists={lists} onOpen={setOpenId} />
       <div className="flex gap-3 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(340px,400px)] lg:gap-10 items-start relative">
-        <RecipeGrid onAdd={(r) => add(activeDay, { id: r.id, servings: r.recipe?.servings, slot: slotOf(r) })} activeLabel={dLabel(activeDay)}
+        <RecipeGrid onAdd={(r) => { if (!activeDay) { say(t('plan.pickDayFirst')); return } add(activeDay, { id: r.id, servings: r.recipe?.servings, slot: slotOf(r) }) }} activeLabel={activeDay ? dLabel(activeDay) : t('plan.pickDayFirst')}
           onTouchDrop={(day, r) => { setActive(day); add(day, { id: r.id, servings: r.recipe?.servings, slot: slotOf(r) }) }} setOver={setOver} />
 
         <aside aria-label={t('plan.title')} className={`w-[64px] shrink-0 sticky top-[88px] p-1.5 lg:w-full lg:min-w-0 lg:top-[124px] lg:max-h-[calc(100vh-140px)] lg:overflow-y-auto lg:p-5 border border-line rounded-2xl bg-white print:static print:w-full print:border-0 print:p-0 print:max-w-none print:max-h-none`}>
@@ -484,11 +485,11 @@ export function CookPlanBody({ compact = false }) {
             {days.map((d) => {
               const dt = parse(d), n = entries.filter((e) => e.day === d).length, on = d === activeDay
               return (
-                <button key={d} data-day={d} onClick={() => { setActive(d); setSheet(true) }} aria-pressed={on}
-                  className={`mt-1 py-2 rounded-xl text-center border transition-colors ${over === d ? 'bg-[#F6E3D3] border-primary' : on ? 'border-primary' : 'border-transparent'}`}>
-                  <span className="block text-[11px] text-muted">{dt.toLocaleDateString(locale(lang), { weekday: 'short' })}</span>
-                  <span className={`block font-serif text-[22px] leading-tight ${d === today ? 'text-primary' : ''}`}>{dt.getDate()}</span>
-                  <span className="flex justify-center gap-0.5 h-1.5 mt-0.5">{Array.from({ length: Math.min(n, 3) }, (_, i) => <i key={i} className="w-1.5 h-1.5 rounded-full bg-primary" />)}</span>
+                <button key={d} data-day={d} onClick={() => { if (on) setSheet(true); else setActive(d) }} aria-pressed={on}
+                  className={`mt-1 py-2 rounded-xl text-center border transition-colors ${on ? 'bg-primary border-primary text-white' : over === d ? 'bg-[#F6E3D3] border-primary' : 'border-transparent'}`}>
+                  <span className={`block text-[11px] ${on ? 'text-white/85' : 'text-muted'}`}>{dt.toLocaleDateString(locale(lang), { weekday: 'short' })}</span>
+                  <span className={`block font-serif text-[22px] leading-tight ${!on && d === today ? 'text-primary' : ''}`}>{dt.getDate()}</span>
+                  <span className="flex justify-center gap-0.5 h-1.5 mt-0.5">{Array.from({ length: Math.min(n, 3) }, (_, i) => <i key={i} className={`w-1.5 h-1.5 rounded-full ${on ? 'bg-white' : 'bg-primary'}`} />)}</span>
                 </button>
               )
             })}
@@ -505,9 +506,9 @@ export function CookPlanBody({ compact = false }) {
               return (
                 <li key={d} onDragOver={(e) => { e.preventDefault(); setOver(d) }} onDragLeave={() => setOver((o) => (o === d ? null : o))} onDrop={onDrop(d)}
                   className={`flex gap-3.5 py-3.5 px-1 border-t border-line plan-day ${over === d ? 'bg-[#F6E3D3]/60' : ''}`}>
-                  <button onClick={() => setActive(d)} className={`w-11 shrink-0 text-center rounded-lg ${isActive ? 'text-primary' : ''}`} aria-pressed={isActive} title={t('plan.selectDay')}>
-                    <div className="text-[12px] text-muted">{dt.toLocaleDateString(locale(lang), { weekday: 'short' })}</div>
-                    <div className={`font-serif text-[24px] leading-tight ${d === today ? 'underline underline-offset-4 decoration-2 decoration-primary' : ''}`}>{dt.getDate()}</div>
+                  <button onClick={() => setActive(d)} className={`w-12 shrink-0 self-start py-1.5 text-center rounded-xl ${isActive ? 'bg-primary text-white' : 'hover:bg-bg'}`} aria-pressed={isActive} title={t('plan.selectDay')}>
+                    <div className={`text-[12px] ${isActive ? 'text-white/85' : 'text-muted'}`}>{dt.toLocaleDateString(locale(lang), { weekday: 'short' })}</div>
+                    <div className={`font-serif text-[24px] leading-tight ${!isActive && d === today ? 'text-primary' : ''}`}>{dt.getDate()}</div>
                   </button>
                   <div className="flex-1 min-w-0 flex flex-col gap-1.5 justify-center">
                     {list.length > 0 && miniCards(list)}
@@ -535,9 +536,9 @@ export function CookPlanBody({ compact = false }) {
       </div>
       {sheet && (
         <div className="lg:hidden fixed inset-0 z-40 no-print" onClick={() => setSheet(false)}>
-          <div className="absolute inset-x-0 bottom-0 bg-white rounded-t-2xl shadow-[0_-8px_30px_rgba(32,25,20,.15)] p-5 pb-8" onClick={(e) => e.stopPropagation()} role="dialog" aria-label={dLabel(activeDay)}>
+          <div className="absolute inset-x-0 bottom-0 bg-white rounded-t-2xl shadow-[0_-8px_30px_rgba(32,25,20,.15)] p-5 pb-8" onClick={(e) => e.stopPropagation()} role="dialog" aria-label={activeDay ? dLabel(activeDay) : ''}>
             <div className="flex items-center justify-between">
-              <p className="font-serif text-[22px]">{dLabel(activeDay)}</p>
+              <p className="font-serif text-[22px]">{activeDay && dLabel(activeDay)}</p>
               <button onClick={() => setSheet(false)} className="w-9 h-9 rounded-full text-[20px] text-muted" aria-label="Close">×</button>
             </div>
             <div className="mt-3 max-h-[45vh] overflow-y-auto">{activeList().length ? miniCards(activeList()) : <p className="text-[14px] text-muted">{t('plan.mobileHint')}</p>}</div>
