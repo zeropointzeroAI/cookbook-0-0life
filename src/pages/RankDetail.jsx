@@ -52,7 +52,7 @@ function RankCard({ product, n }) {
 }
 
 // 管理员：照片 + 三语简介 + 排行（↑↓ 调名次、搜索加入、移除）
-const TIP_KEYS = [['choose', ['怎么挑', 'How to Choose', '고르는 법']], ['store', ['怎么保存', 'How to Store', '보관법']]]
+const TIP_KEYS = [['use', ['怎么用', 'How to Use', '활용법']], ['choose', ['怎么挑', 'How to Choose', '고르는 법']], ['store', ['怎么保存', 'How to Store', '보관법']]]
 
 function TipFold({ title, text }) {
   const [open, setOpen] = useState(false)
@@ -112,7 +112,7 @@ function AdminPanel({ node, ingredientId, ranking, onSaved, mode = 'info', path 
       ;['zh', 'en', 'ko'].forEach((l) => { if (typeof j[l] === 'string' && j[l].trim()) next[l] = j[l].replace(/\\n/g, '\n').trim() })
       const tri = (o) => (o && typeof o === 'object' ? Object.fromEntries(['zh', 'en', 'ko'].filter((l) => typeof o[l] === 'string').map((l) => [l, o[l].replace(/\\n/g, '\n').trim()])) : null)
       const nt = { ...tips }
-      ;['choose', 'store'].forEach((k) => { const v = tri(j[k]); if (v && Object.values(v).some(Boolean)) nt[k] = { ...(nt[k] || {}), ...v } })
+      ;['use', 'choose', 'store'].forEach((k) => { const v = tri(j[k]); if (v && Object.values(v).some(Boolean)) nt[k] = { ...(nt[k] || {}), ...v } })
       setTips(nt)
       setBlurb(next); setPaste(''); setAiMsg('已填入 ✓ 检查一下再点「保存」')
     } catch { setAiMsg('没读到 JSON，请把 AI 回复的整段粘贴进来') }
@@ -175,7 +175,7 @@ function AdminPanel({ node, ingredientId, ranking, onSaved, mode = 'info', path 
           ))}
         </div>
       ))}
-      {leaf && !hasTips && <p className="text-[14px] text-muted">要启用「怎么挑 / 怎么保存」，请先在 Supabase 跑 0012_node_tips.sql。</p>}
+      {leaf && !hasTips && <p className="text-[14px] text-muted">要启用「怎么用 / 怎么挑 / 怎么保存」，请先在 Supabase 跑 0012_node_tips.sql。</p>}
       </>}
       {mode === 'rank' && (ingredientId ? (
         <div className="grid gap-2">
