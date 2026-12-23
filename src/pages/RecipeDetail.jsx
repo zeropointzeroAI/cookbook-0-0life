@@ -47,10 +47,11 @@ function BookmarkButton({ itemId }) {
   const { user } = useAuth()
   const b = useAsync(() => getMyBookmark(itemId, user?.id), [itemId, user?.id])
   const on = Boolean(b.data)
-  if (!user) return <Link to="/login" className="btn-outline">{<BookmarkIcon />}{t('recipe.bookmark')}</Link>
+  if (!user) return <Link to="/login" className="icon-btn" aria-label={t('recipe.bookmark')} data-tip={t('recipe.bookmark')}><BookmarkIcon /></Link>
   return (
-    <button className={on ? 'btn-primary' : 'btn-outline'} aria-pressed={on} onClick={async () => { await setBookmark(itemId, !on); b.reload() }}>
-      <BookmarkIcon filled={on} /> {on ? t('recipe.bookmarked') : t('recipe.bookmark')}
+    <button className={`icon-btn ${on ? 'is-on' : ''}`} aria-pressed={on} aria-label={on ? t('recipe.bookmarked') : t('recipe.bookmark')} data-tip={on ? t('recipe.bookmarked') : t('recipe.bookmark')}
+      onClick={async () => { await setBookmark(itemId, !on); b.reload() }}>
+      <BookmarkIcon />
     </button>
   )
 }
@@ -130,12 +131,12 @@ export default function RecipeDetail() {
           <div className="mt-6">{it.author ? <UserChip user={it.author} /> : <Byline item={it} />}</div>
           <div className="mt-8 py-5 border-y border-line flex flex-wrap items-center justify-between gap-4 no-print">
             <Stars itemId={it.id} />
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-1">
               {isMine
                 ? <Link className="btn-outline" to={`/recipes/${it.id}/edit`}><PencilIcon /> {t('recipe.edit')}</Link>
                 : <BookmarkButton itemId={it.id} />}
               <AddToPlan item={it} />
-              <ShareButton url={shareUrl} title={pick(it.title)} text={pick(it.summary)} />
+              <ShareButton icon url={shareUrl} title={pick(it.title)} text={pick(it.summary)} />
             </div>
           </div>
           <div className="mt-6"><Meta recipe={r} /></div>

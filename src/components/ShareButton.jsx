@@ -6,7 +6,7 @@ const ShareIcon = (p) => <svg width="18" height="18" viewBox="0 0 24 24" fill="n
 const touch = () => typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches
 
 // 分享：手机 → 系统分享面板；电脑 → 复制链接 / 微信二维码 / KakaoTalk / Facebook / X
-export default function ShareButton({ url, title = '', text = '', round = false, className = '' }) {
+export default function ShareButton({ url, title = '', text = '', round = false, icon = false, className = '' }) {
   const { t } = useI18n()
   const [open, setOpen] = useState(false)
   const [qr, setQr] = useState(null)
@@ -30,12 +30,18 @@ export default function ShareButton({ url, title = '', text = '', round = false,
 
   return (
     <div ref={ref} className={`relative inline-block ${className}`}>
+      {icon ? (
+        <button type="button" onClick={click} aria-haspopup="menu" aria-expanded={open} aria-label={t('share.btn')} data-tip={open ? undefined : t('share.btn')} className={`icon-btn ${open ? 'is-on' : ''}`}>
+          <ShareIcon />
+        </button>
+      ) : (
       <button type="button" onClick={click} aria-haspopup="menu" aria-expanded={open} aria-label={t('share.btn')} title={t('share.btn')}
         className={round
           ? 'w-[46px] h-[46px] rounded-full border border-line bg-card hover:bg-white grid place-items-center'
           : 'btn-outline'}>
         <ShareIcon />{!round && <span>{t('share.btn')}</span>}
       </button>
+      )}
       {open && (
         <div role="menu" className="absolute z-50 mt-2 right-0 w-64 card shadow-lg py-1 text-left">
           {qr ? (

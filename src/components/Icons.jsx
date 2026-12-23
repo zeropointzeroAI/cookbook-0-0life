@@ -20,6 +20,7 @@ export const StarIcon = ({ filled = true, ...p }) => <svg {...base} {...p}><path
 export const PrinterIcon = (p) => <svg {...base} {...p}><path d="M7 9V3h10v6M7 17H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2" /><rect x="7" y="14" width="10" height="7" rx="1" /></svg>
 export const DownloadIcon = (p) => <svg {...base} {...p}><path d="M12 4v11m0 0-4-4m4 4 4-4M4 20h16" /></svg>
 export const BookmarkIcon = ({ filled, ...p }) => <svg {...base} {...p}><path d="M6 3h12v18l-6-4-6 4z" fill={filled ? 'currentColor' : 'none'} /></svg>
+export const CalendarPlusIcon = (p) => <svg {...base} {...p}><rect x="3.5" y="5" width="17" height="15.5" rx="2" /><path d="M8 3v4M16 3v4M3.5 10h17M12 13v5M9.5 15.5h5" /></svg>
 export const PencilIcon = (p) => <svg {...base} {...p}><path d="M4 20h4L19 9l-4-4L4 16z" /><path d="m13.5 6.5 4 4" /></svg>
 export const ChevronLeft = (p) => <svg {...base} {...p}><path d="m15 6-6 6 6 6" /></svg>
 export const ChevronRight = (p) => <svg {...base} {...p}><path d="m9 6 6 6-6 6" /></svg>

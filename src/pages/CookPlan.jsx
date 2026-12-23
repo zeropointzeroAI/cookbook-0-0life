@@ -6,6 +6,7 @@ import { useAsync } from '../lib/useAsync.js'
 import { listPlan, addPlanEntry, updatePlanEntry, deletePlanEntry, copyPlan, ymd, listPlanChecks, setPlanCheck, listItems, listUserBookmarks, listUserRecipes, getItem, imgUrl } from '../lib/api.js'
 import { loadIngredientIndex, parseLine, segment } from '../lib/ingredients.js'
 import { toBase, parseAmount } from '../lib/cost.js'
+import { CalendarPlusIcon } from '../components/Icons.jsx'
 
 // My Cook Plan：一列排下来的每日计划（早餐 / 正餐 / 点心）+ 像订机票一样选日期范围 + 自动汇总购物清单 + 打印 + 复制上一段
 export const SLOTS = ['breakfast', 'main', 'snack']
@@ -367,7 +368,7 @@ export function AddToPlan({ item }) {
   }
   return (
     <div className="relative no-print">
-      <button onClick={() => setOpen((x) => !x)} className="btn-outline min-h-11 text-[15px]" aria-expanded={open}>📅 {t('plan.addTo')}</button>
+      <button onClick={() => setOpen((x) => !x)} className={`icon-btn ${open ? 'is-on' : ''}`} aria-expanded={open} aria-label={t('plan.addTo')} data-tip={open ? undefined : t('plan.addTo')}><CalendarPlusIcon /></button>
       {open && <div className="fixed inset-0 z-20" onClick={() => setOpen(false)} aria-hidden />}
       {open && (
         <div className="absolute z-30 mt-2 left-0 card shadow-xl p-4 w-72 grid gap-3">

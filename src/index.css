@@ -65,6 +65,12 @@ body { margin: 0; font-family: var(--font-sans); -webkit-font-smoothing: antiali
   main:has(.plan-page) { padding: 10mm !important; max-width: none !important; }
 }
 
+/* 纯图标按钮：无外框，悬停 / 选中时描线变橙色，悬停出小提示 */
+.icon-btn { position: relative; width: 44px; height: 44px; display: inline-grid; place-items: center; border-radius: 999px; background: transparent; color: var(--color-ink); cursor: pointer; transition: color .15s; }
+.icon-btn svg { width: 24px; height: 24px; stroke-width: 1.6; }
+.icon-btn:hover, .icon-btn:focus-visible, .icon-btn.is-on { color: var(--color-primary); }
+.icon-btn[data-tip]:hover::after, .icon-btn[data-tip]:focus-visible::after { content: attr(data-tip); position: absolute; bottom: calc(100% + 4px); left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: 12px; line-height: 1; padding: 6px 8px; border-radius: 6px; background: var(--color-ink); color: #fff; pointer-events: none; z-index: 60; }
+
 /* 我的菜谱夹 */
 .shelf-app { position: relative; isolation: isolate; }
 .shelf-stage { position: relative; background: var(--color-card); border-radius: 16px; }
