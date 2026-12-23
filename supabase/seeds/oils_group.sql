@@ -35,6 +35,18 @@ where t.name_key = 'cooking oil'
 update ranking_nodes set ingredient_id = (select id from ingredients where name_key = 'cooking oil')
 where slug = 'food-fat-oils' and ingredient_id is null;
 
+-- ④ 顺手清理「新食材」列表：不是食材的标题行、清水 → 不显示；明显重复的并进正式食材
+update ingredients set review = false
+where name_key in ('water', '물', 'main ingredients', 'sheets', '葱姜与香料', 'kimchi brine', '调味料（精确克数）', '食材分量（全部以克数标识）');
+
+update ingredients o set merged_into = t.id
+from (values ('瓣 大蒜', 'garlic'), ('胡椒粉 适量', 'black pepper'), ('ground cumin  孜然粉', 'cumin'), ('ground cumin 孜然粉', 'cumin'),
+             ('smoked paprika', 'paprika'), ('dried chili or bird''s eye chili', 'chili peppers'), ('달걀흰자', 'eggs'),
+             ('mild cheddar or mozzarella', 'cheddar cheese'), ('peanut butter or almond butter', 'peanut butter'))
+     m(old_key, new_key)
+join ingredients t on t.name_key = m.new_key and t.merged_into is null
+where o.name_key = m.old_key and o.id <> t.id and o.merged_into is null;
+
 commit;
 
 select c.slug, c.name->>'zh' as 名称 from ranking_nodes c join ranking_nodes g on g.id = c.parent_id where g.slug = 'food-fat-oils' order by c.position;
