@@ -131,7 +131,7 @@ export default function RecipeDetail() {
           <div className="mt-6">{it.author ? <UserChip user={it.author} /> : <Byline item={it} />}</div>
           <div className="mt-8 py-5 border-y border-line flex flex-wrap items-center justify-between gap-4 no-print">
             <Stars itemId={it.id} />
-            <div className="flex flex-wrap items-center gap-1">
+            <div className="ml-auto flex flex-wrap items-center justify-end gap-1">
               {isMine
                 ? <Link className="btn-outline" to={`/recipes/${it.id}/edit`}><PencilIcon /> {t('recipe.edit')}</Link>
                 : <BookmarkButton itemId={it.id} />}
