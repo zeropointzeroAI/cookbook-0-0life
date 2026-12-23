@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { createPortal } from 'react-dom'
 import { useI18n } from '../lib/i18n.jsx'
@@ -122,7 +122,40 @@ function PaperCard({ r, no, small = false }) {
 }
 
 // —— 左边：菜谱卡片（可拖到右边的日子里，或点「+」加到选中的那一天）——
-function RecipeGrid({ onAdd, activeLabel }) {
+// 手机：长按菜谱卡片 0.3 秒拿起来，拖到右边的日期上松手
+function useTouchDrag(onDrop, setOver) {
+  const st = useRef(null)
+  const end = () => { const s = st.current; if (!s) return; clearTimeout(s.timer); s.ghost?.remove(); document.removeEventListener('touchmove', s.move); document.removeEventListener('touchend', s.up); document.removeEventListener('touchcancel', s.up); st.current = null; setOver(null) }
+  useEffect(() => end, []) // eslint-disable-line react-hooks/exhaustive-deps
+  return (e, r) => {
+    end()
+    const t0 = e.touches[0], el = e.currentTarget
+    const s = { x: t0.clientX, y: t0.clientY, r, day: null }
+    s.move = (ev) => {
+      const t = ev.touches[0]
+      if (!s.ghost) { if (Math.hypot(t.clientX - s.x, t.clientY - s.y) > 10) end(); return }
+      ev.preventDefault()
+      s.ghost.style.transform = `translate(${t.clientX - 110}px, ${t.clientY - 64}px) rotate(-4deg)`
+      const hit = document.elementFromPoint(t.clientX, t.clientY)?.closest('[data-day]')
+      s.day = hit?.dataset.day || null; setOver(s.day)
+    }
+    s.up = (ev) => { const was = !!s.ghost, day = s.day; if (was) ev.preventDefault(); end(); if (was && day) onDrop(day, r) }
+    s.timer = setTimeout(() => {
+      const card = el.querySelector('.paper-card'); if (!card) return
+      const g = card.cloneNode(true)
+      Object.assign(g.style, { position: 'fixed', left: '0', top: '0', width: '90px', zIndex: '100', pointerEvents: 'none', opacity: '.92', transform: `translate(${s.x - 110}px, ${s.y - 64}px) rotate(-4deg)` })
+      document.body.appendChild(g); s.ghost = g
+      navigator.vibrate?.(12)
+    }, 300)
+    document.addEventListener('touchmove', s.move, { passive: false })
+    document.addEventListener('touchend', s.up, { passive: false })
+    document.addEventListener('touchcancel', s.up)
+    st.current = s
+  }
+}
+
+function RecipeGrid({ onAdd, activeLabel, onTouchDrop, setOver }) {
+  const touchDrag = useTouchDrag(onTouchDrop, setOver)
   const { t, pick } = useI18n()
   const { user } = useAuth()
   const [tab, setTab] = useState('mine')
@@ -136,20 +169,21 @@ function RecipeGrid({ onAdd, activeLabel }) {
   const src = (tab === 'all' ? all.data : lists.data?.[tab]) || []
   const needle = q.trim().toLowerCase()
   const list = needle ? src.filter((r) => JSON.stringify(r.title).toLowerCase().includes(needle)) : src
-  const pill = (on) => `h-10 px-5 rounded-full text-[15px] ${on ? 'bg-ink text-white' : 'border border-line bg-white'}`
+  const pill = (on) => `h-9 px-3 text-[14px] sm:h-10 sm:px-5 sm:text-[15px] rounded-full ${on ? 'bg-ink text-white' : 'border border-line bg-white'}`
   return (
-    <section className="min-w-0 no-print max-lg:order-2">
+    <section className="flex-1 min-w-0 no-print">
       <div className="flex flex-wrap gap-2 items-center">
         {[['mine', t('plan.mine')], ['saved', t('plan.saved')], ['all', t('plan.all')]].map(([k, label]) => <button key={k} onClick={() => setTab(k)} className={pill(tab === k)}>{label}</button>)}
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('plan.search')} className="ml-auto h-10 w-full sm:w-56 rounded-full border border-line bg-white px-4 text-[15px]" />
       </div>
-      <div className="mt-6 grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-x-6 gap-y-7">
+      <div className="mt-5 sm:mt-6 grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-x-3 gap-y-4 sm:gap-x-6 sm:gap-y-7">
         {list.map((r, i) => (
           <div key={r.id} draggable onDragStart={(e) => { e.dataTransfer.setData('text/plain', JSON.stringify({ id: r.id, servings: r.recipe?.servings, slot: slotOf(r) })); e.dataTransfer.effectAllowed = 'copy' }}
-            className="group relative cursor-grab active:cursor-grabbing">
+            onTouchStart={(e) => touchDrag(e, r)} onContextMenu={(e) => e.preventDefault()}
+            className="group relative cursor-grab active:cursor-grabbing select-none [-webkit-touch-callout:none]">
             <Link to={`/recipes/${r.id}`} draggable={false} aria-label={pick(r.title)}><PaperCard r={r} no={i + 1} /></Link>
             <button onClick={() => onAdd(r)} aria-label={`${t('plan.addTo')} · ${activeLabel}`} data-tip={`${t('plan.addTo')} · ${activeLabel}`}
-              className="icon-btn !absolute right-1 -top-3 !w-9 !h-9 bg-white text-[20px] leading-none shadow-[0_1px_4px_rgba(32,25,20,.18)] lg:opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity">+</button>
+              className="icon-btn !absolute right-1 -top-3 !w-8 !h-8 sm:!w-9 sm:!h-9 bg-white text-[20px] leading-none shadow-[0_1px_4px_rgba(32,25,20,.18)] lg:opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity">+</button>
           </div>
         ))}
       </div>
@@ -378,6 +412,7 @@ export function CookPlanBody({ compact = false }) {
   const days = Array.from({ length: len }, (_, i) => addDays(from, i))
   const today = ymd(new Date())
   const [active, setActive] = useState(null)
+  const [sheet, setSheet] = useState(false) // 手机：点日期后底部弹出这一天的菜
   const activeDay = active && active >= from && active <= to ? active : (today >= from && today <= to ? today : from)
   const entries = plan.data || []
   const reload = () => setTick((x) => x + 1)
@@ -426,11 +461,12 @@ export function CookPlanBody({ compact = false }) {
     <div className="plan-page">
       <p className="hidden print:block font-serif text-[22px] mb-3">My Cook Plan · {rangeText}</p>
       <ListIndex lists={lists} onOpen={setOpenId} />
-      <div className="flex flex-col gap-8 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(340px,400px)] lg:gap-10 items-start relative">
-        <RecipeGrid onAdd={(r) => add(activeDay, { id: r.id, servings: r.recipe?.servings, slot: slotOf(r) })} activeLabel={dLabel(activeDay)} />
+      <div className="flex gap-3 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(340px,400px)] lg:gap-10 items-start relative">
+        <RecipeGrid onAdd={(r) => add(activeDay, { id: r.id, servings: r.recipe?.servings, slot: slotOf(r) })} activeLabel={dLabel(activeDay)}
+          onTouchDrop={(day, r) => { setActive(day); add(day, { id: r.id, servings: r.recipe?.servings, slot: slotOf(r) }) }} setOver={setOver} />
 
-        <aside aria-label={t('plan.title')} className={`max-lg:order-1 w-full min-w-0 lg:sticky lg:top-[124px] lg:max-h-[calc(100vh-140px)] lg:overflow-y-auto border border-line rounded-2xl bg-white p-5 print:border-0 print:p-0 print:max-w-none print:max-h-none`}>
-          <div className="flex items-center gap-1.5 no-print">
+        <aside aria-label={t('plan.title')} className={`w-[64px] shrink-0 sticky top-[88px] p-1.5 lg:w-full lg:min-w-0 lg:top-[124px] lg:max-h-[calc(100vh-140px)] lg:overflow-y-auto lg:p-5 border border-line rounded-2xl bg-white print:static print:w-full print:border-0 print:p-0 print:max-w-none print:max-h-none`}>
+          <div className="hidden lg:flex items-center gap-1.5 no-print">
             <button onClick={() => setRange(addDays(from, -len), addDays(to, -len))} aria-label={t('plan.prev')} className="w-9 h-9 rounded-full text-muted text-[18px] hover:bg-bg">‹</button>
             <button onClick={() => setPicker((x) => !x)} aria-expanded={picker} className="flex-1 h-11 rounded-full border border-line bg-bg text-[16px] font-medium flex items-center justify-center gap-2">
               {rangeText} <span className="text-[12px] text-muted">▾</span>
@@ -438,25 +474,28 @@ export function CookPlanBody({ compact = false }) {
             <button onClick={() => setRange(addDays(from, len), addDays(to, len))} aria-label={t('plan.next')} className="w-9 h-9 rounded-full text-muted text-[18px] hover:bg-bg">›</button>
           </div>
 
-          {/* 手机：一排日期可左右滑，点哪天就看哪天，下面菜谱卡片的 + 加到这一天 */}
-          <div className="lg:hidden print:hidden mt-4">
-            <div className="flex gap-1.5 overflow-x-auto -mx-1 px-1 pb-1">
-              {days.map((d) => {
-                const dt = parse(d), n = entries.filter((e) => e.day === d).length, on = d === activeDay
-                return (
-                  <button key={d} onClick={() => setActive(d)} aria-pressed={on}
-                    className={`shrink-0 w-[52px] py-2 rounded-xl text-center border ${on ? 'bg-ink text-white border-ink' : 'border-line bg-bg'}`}>
-                    <span className={`block text-[11px] ${on ? 'text-white/70' : 'text-muted'}`}>{dt.toLocaleDateString(locale(lang), { weekday: 'short' })}</span>
-                    <span className={`block font-serif text-[20px] leading-tight ${d === today && !on ? 'text-primary' : ''}`}>{dt.getDate()}</span>
-                    <span className={`mx-auto mt-1 block w-1.5 h-1.5 rounded-full ${n ? (on ? 'bg-white' : 'bg-primary') : 'bg-transparent'}`} />
-                  </button>
-                )
-              })}
-            </div>
-            <div className="mt-3 pt-3 border-t border-line min-h-[64px]">
-              <p className="text-[13px] text-muted mb-2">{dLabel(activeDay)}</p>
-              {activeList().length ? miniCards(activeList()) : <p className="text-[14px] text-primary">{t('plan.mobileHint')}</p>}
-            </div>
+          {/* 手机：右边一列只放日期数字；长按左边的卡片拖到日期上，点日期看这一天的菜 */}
+          <div className="lg:hidden print:hidden flex flex-col items-stretch">
+            <button onClick={() => setRange(addDays(from, -len), addDays(to, -len))} aria-label={t('plan.prev')} className="h-7 text-muted text-[16px] leading-none">‹</button>
+            <button onClick={() => setPicker((x) => !x)} aria-expanded={picker} className="py-1 rounded-lg bg-bg text-[11px] leading-tight tabular-nums">
+              {parse(from).getMonth() + 1}/{parse(from).getDate()}<br />{parse(to).getMonth() + 1}/{parse(to).getDate()}
+            </button>
+            <button onClick={() => setRange(addDays(from, len), addDays(to, len))} aria-label={t('plan.next')} className="h-7 text-muted text-[16px] leading-none">›</button>
+            {days.map((d) => {
+              const dt = parse(d), n = entries.filter((e) => e.day === d).length, on = d === activeDay
+              return (
+                <button key={d} data-day={d} onClick={() => { setActive(d); setSheet(true) }} aria-pressed={on}
+                  className={`mt-1 py-2 rounded-xl text-center border transition-colors ${over === d ? 'bg-[#F6E3D3] border-primary' : on ? 'border-primary' : 'border-transparent'}`}>
+                  <span className="block text-[11px] text-muted">{dt.toLocaleDateString(locale(lang), { weekday: 'short' })}</span>
+                  <span className={`block font-serif text-[22px] leading-tight ${d === today ? 'text-primary' : ''}`}>{dt.getDate()}</span>
+                  <span className="flex justify-center gap-0.5 h-1.5 mt-0.5">{Array.from({ length: Math.min(n, 3) }, (_, i) => <i key={i} className="w-1.5 h-1.5 rounded-full bg-primary" />)}</span>
+                </button>
+              )
+            })}
+            <button onClick={() => { if (!entries.length) { say(t('plan.emptyPlan')); return } if (saved.data === null) { say(t('plan.needSql17')); return } setNaming(true) }}
+              aria-label={t('plan.makeList')} className="mt-2 h-11 rounded-xl bg-primary text-white grid place-items-center">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01" /></svg>
+            </button>
           </div>
           <ol className="mt-4 list-none p-0 hidden lg:block print:block">
             {days.map((d) => {
@@ -481,19 +520,31 @@ export function CookPlanBody({ compact = false }) {
             })}
           </ol>
 
-          <div className="mt-2 flex gap-2 no-print">
+          <div className="mt-2 hidden lg:flex gap-2 no-print">
             <button onClick={() => { if (!entries.length) { say(t('plan.emptyPlan')); return } if (saved.data === null) { say(t('plan.needSql17')); return } setNaming(true) }}
               className="flex-1 h-12 rounded-lg bg-primary text-white text-[15px] font-medium">{t('plan.makeList')}</button>
             <button onClick={() => window.print()} aria-label={t('plan.print')} title={t('plan.print')} className="w-12 h-12 rounded-lg border border-line bg-white grid place-items-center">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden><path d="M7 9V3h10v6M7 17H4v-7h16v7h-3M7 14h10v7H7z" /></svg>
             </button>
           </div>
-          <button onClick={copyPrev} className="mt-3 text-[13px] text-muted hover:text-ink underline-offset-4 hover:underline no-print">{t('plan.copyPrev').replace('{n}', len)}</button>
+          <button onClick={copyPrev} className="mt-3 hidden lg:inline text-[13px] text-muted hover:text-ink underline-offset-4 hover:underline no-print">{t('plan.copyPrev').replace('{n}', len)}</button>
           {msg && <p className="mt-2 text-[14px] text-primary no-print max-lg:fixed max-lg:z-50 max-lg:bottom-6 max-lg:left-1/2 max-lg:-translate-x-1/2 max-lg:m-0 max-lg:whitespace-nowrap max-lg:bg-ink max-lg:text-white max-lg:px-4 max-lg:py-2.5 max-lg:rounded-full max-lg:shadow-lg" role="status">{msg}</p>}
         </aside>
 
         {picker && <RangePicker from={from} to={to} onApply={setRange} onClose={() => setPicker(false)} />}
       </div>
+      {sheet && (
+        <div className="lg:hidden fixed inset-0 z-40 no-print" onClick={() => setSheet(false)}>
+          <div className="absolute inset-x-0 bottom-0 bg-white rounded-t-2xl shadow-[0_-8px_30px_rgba(32,25,20,.15)] p-5 pb-8" onClick={(e) => e.stopPropagation()} role="dialog" aria-label={dLabel(activeDay)}>
+            <div className="flex items-center justify-between">
+              <p className="font-serif text-[22px]">{dLabel(activeDay)}</p>
+              <button onClick={() => setSheet(false)} className="w-9 h-9 rounded-full text-[20px] text-muted" aria-label="Close">×</button>
+            </div>
+            <div className="mt-3 max-h-[45vh] overflow-y-auto">{activeList().length ? miniCards(activeList()) : <p className="text-[14px] text-muted">{t('plan.mobileHint')}</p>}</div>
+            <button onClick={copyPrev} className="mt-4 text-[13px] text-muted underline underline-offset-4">{t('plan.copyPrev').replace('{n}', len)}</button>
+          </div>
+        </div>
+      )}
       {openId && lists.find((x) => x.id === openId) && (
         <ListModal list={lists.find((x) => x.id === openId)} onClose={() => setOpenId(null)}
           onChange={(l) => setLists((a) => (l.deleted ? a.filter((x) => x.id !== l.id) : a.map((x) => (x.id === l.id ? l : x))))} />
