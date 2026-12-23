@@ -424,6 +424,8 @@ export function CookPlanBody({ compact = false }) {
   if (plan.error) return <p className="card p-6 text-muted">{t('plan.needSql')}</p>
 
   const add = async (day, { id, servings, slot }) => {
+    // 同一天同一道菜只加一次
+    if (entries.some((e) => e.day === day && e.item_id === id)) { say(t('plan.already').replace('{d}', dLabel(day))); return }
     try {
       await addPlanEntry({ day, slot, item_id: id, servings: Number(servings) || 2, position: entries.filter((e) => e.day === day && e.slot === slot).length })
       reload(); say(t('plan.addedTo').replace('{d}', dLabel(day)).replace('{s}', t('plan.' + slot)))
@@ -440,7 +442,10 @@ export function CookPlanBody({ compact = false }) {
     ev.preventDefault(); setOver(null)
     try {
       const d = JSON.parse(ev.dataTransfer.getData('text/plain'))
-      if (d.entry) { const e = entries.find((x) => x.id === d.entry); if (e && e.day !== day) move(e, day) } else add(day, d)
+      if (d.entry) {
+        const e = entries.find((x) => x.id === d.entry)
+        if (e && e.day !== day) { if (entries.some((x) => x.day === day && x.item_id === e.item_id)) say(t('plan.already').replace('{d}', dLabel(day))); else move(e, day) }
+      } else add(day, d)
     } catch { /* 不是菜谱 */ }
   }
   const rangeText = `${parse(from).toLocaleDateString(locale(lang), { month: 'short', day: 'numeric' })} – ${parse(to).toLocaleDateString(locale(lang), { month: 'short', day: 'numeric' })}`
@@ -577,7 +582,7 @@ export default function CookPlan() {
 
 // 菜谱页「加入计划」：选日期 + 早餐/正餐/点心
 export function AddToPlan({ item }) {
-  const { t } = useI18n()
+  const { t, lang } = useI18n()
   const { user } = useAuth()
   const [open, setOpen] = useState(false)
   const [day, setDay] = useState(() => ymd(new Date()))
@@ -586,6 +591,7 @@ export function AddToPlan({ item }) {
   if (!user) return null
   const save = async () => {
     try {
+      if ((await listPlan(day, day)).some((e) => e.item_id === item.id)) { setMsg(t('plan.already').replace('{d}', parse(day).toLocaleDateString(locale(lang), { month: 'numeric', day: 'numeric', weekday: 'short' }))); return }
       const full = item.recipe ? item : await getItem(item.id)
       await addPlanEntry({ day, slot, item_id: item.id, servings: Number(full.recipe?.servings) || 2 })
       setMsg(t('plan.added')); setTimeout(() => { setOpen(false); setMsg('') }, 1200)
