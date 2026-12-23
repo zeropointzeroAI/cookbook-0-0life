@@ -6,7 +6,7 @@ import { useAsync } from '../lib/useAsync.js'
 import { getRankNode, getIngredient, getRecipesUsingNames, listItems, updateRankNode, saveIngredientRanking, uploadImage, imgUrl } from '../lib/api.js'
 import { spriteURL } from '../lib/sprites.js'
 import { Price, RecipeCard } from '../components/Cards.jsx'
-import { ArrowUpIcon, ArrowDownIcon, TrashIcon } from '../components/Icons.jsx'
+import { ArrowUpIcon, ArrowDownIcon, TrashIcon, PencilIcon } from '../components/Icons.jsx'
 
 const Pixel = ({ icon, size = 56 }) => icon
   ? <img src={spriteURL(icon.split(',')[0])} alt="" width={size} height={size} style={{ imageRendering: 'pixelated' }} />
@@ -47,7 +47,7 @@ function RankCard({ product, n }) {
 }
 
 // 管理员：照片 + 三语简介 + 排行（↑↓ 调名次、搜索加入、移除）
-function AdminPanel({ node, ingredientId, ranking, onSaved }) {
+function AdminPanel({ node, ingredientId, ranking, onSaved, mode = 'info' }) {
   const { t, pick } = useI18n()
   const { user } = useAuth()
   const [image, setImage] = useState(node.image_url || '')
@@ -65,15 +65,16 @@ function AdminPanel({ node, ingredientId, ranking, onSaved }) {
   const save = async () => {
     setBusy(true); setMsg('')
     try {
-      await updateRankNode(node.id, { image_url: image || null, blurb })
-      if (ingredientId) await saveIngredientRanking(ingredientId, list.map((p) => p.id))
+      if (mode === 'info') await updateRankNode(node.id, { image_url: image || null, blurb })
+      if (mode === 'rank' && ingredientId) await saveIngredientRanking(ingredientId, list.map((p) => p.id))
       setMsg(t('cat.saved')); onSaved()
     } catch (e) { setMsg(e.message) } finally { setBusy(false) }
   }
   const field = 'w-full rounded-lg border border-line bg-white px-3 py-2 text-[15px]'
   return (
     <section className="mt-8 rounded-xl border border-primary/40 bg-primary/5 p-5 grid gap-5">
-      <p className="text-[17px] font-medium">{t('hub.admin')}</p>
+      <p className="text-[17px] font-medium">{mode === 'rank' ? t('hub.order') : t('hub.admin')}</p>
+      {mode === 'info' && <>
       <div className="grid gap-2">
         <label className="justify-self-start min-h-11 px-4 rounded-lg border border-line bg-card hover:bg-white text-[15px] inline-flex items-center cursor-pointer">{t('hub.upload')}<input type="file" accept="image/*" hidden onChange={(e) => upload(e.target.files?.[0])} /></label>
         <span className="text-[15px]">{t('hub.photo')}</span>
@@ -88,9 +89,9 @@ function AdminPanel({ node, ingredientId, ranking, onSaved }) {
           <textarea key={l} rows={4} className={`${field} resize-y`} value={blurb[l] || ''} placeholder={label} onChange={(e) => setBlurb({ ...blurb, [l]: e.target.value })} />
         ))}
       </div>
-      {ingredientId ? (
+      </>}
+      {mode === 'rank' && (ingredientId ? (
         <div className="grid gap-2">
-          <span className="text-[15px]">{t('hub.order')}</span>
           <ol className="card divide-y divide-line">
             {list.map((p, k) => (
               <li key={p.id} className="flex items-center gap-3 px-3 py-2">
@@ -112,7 +113,7 @@ function AdminPanel({ node, ingredientId, ranking, onSaved }) {
             </ul>
           )}
         </div>
-      ) : <p className="text-muted text-[15px]">{t('hub.noIngredient')}</p>}
+      ) : <p className="text-muted text-[15px]">{t('hub.noIngredient')}</p>)}
       <div className="flex items-center gap-3">
         <button disabled={busy} onClick={save} className="min-h-11 px-5 rounded-lg bg-primary text-white text-[15px] disabled:opacity-50">{t('cat.save')}</button>
         {msg && <span className="text-[15px] text-muted">{msg}</span>}
@@ -127,7 +128,7 @@ export default function RankDetail() {
   const { t, pick, lang } = useI18n()
   const { isAdmin } = useAuth()
   const [tick, setTick] = useState(0)
-  const [editing, setEditing] = useState(false)
+  const [editing, setEditing] = useState(null) // null | 'info' | 'rank'
   const [tab, setTab] = useState('all')
   const d = useAsync(() => getRankNode(slug), [slug, tick])
   const node = d.data?.node
@@ -176,12 +177,12 @@ export default function RankDetail() {
               {ingInfo.aliases?.length > 0 && <span className="h-8 px-3 rounded-full border border-line text-muted inline-flex items-center">{t('ing.aliases')}：{ingInfo.aliases.slice(0, 4).join(' · ')}</span>}
             </div>
           )}
-          {isAdmin && <button onClick={() => setEditing((x) => !x)} className="mt-5 min-h-10 px-4 rounded-lg border border-primary/60 bg-card hover:bg-white text-[15px]">{editing ? t('ra.done') : t('hub.edit')}</button>}
+          {isAdmin && <button onClick={() => setEditing((x) => (x === 'info' ? null : 'info'))} className="mt-5 min-h-10 px-4 rounded-lg border border-primary/60 bg-card hover:bg-white text-[15px]">{editing === 'info' ? t('ra.done') : t('hub.edit')}</button>}
         </div>
       </div>
 
-      {editing && isAdmin && !ing.loading && (
-        <AdminPanel key={node.id + tick} node={node} ingredientId={node.ingredient_id} ranking={ranking} onSaved={() => { setTick((x) => x + 1); setEditing(false); window.scrollTo({ top: 0, behavior: 'smooth' }) }} />
+      {editing === 'info' && isAdmin && !ing.loading && (
+        <AdminPanel key={node.id + tick} mode="info" node={node} ingredientId={node.ingredient_id} ranking={ranking} onSaved={() => { setTick((x) => x + 1); setEditing(null); window.scrollTo({ top: 0, behavior: 'smooth' }) }} />
       )}
 
       {children.length > 0 && (
@@ -220,7 +221,18 @@ export default function RankDetail() {
       {leaf && (
         <>
           <section className="mt-12">
-            <h2 className="font-serif text-3xl">{t('rank.products')}</h2>
+            <div className="flex items-center gap-3">
+              <h2 className="font-serif text-3xl">{t('rank.products')}</h2>
+              {isAdmin && (
+                <button onClick={() => setEditing((x) => (x === 'rank' ? null : 'rank'))} aria-label={t('hub.order')} title={t('hub.order')}
+                  className={`w-10 h-10 rounded-full border grid place-items-center ${editing === 'rank' ? 'bg-ink text-white border-ink' : 'border-primary/60 bg-card hover:bg-white text-primary'}`}>
+                  <PencilIcon width={18} height={18} />
+                </button>
+              )}
+            </div>
+            {editing === 'rank' && isAdmin && !ing.loading && (
+              <AdminPanel key={node.id + tick + 'r'} mode="rank" node={node} ingredientId={node.ingredient_id} ranking={ranking} onSaved={() => { setTick((x) => x + 1); setEditing(null) }} />
+            )}
             {ing.loading ? <p className="mt-6 text-muted">{t('common.loading')}</p>
               : ranking.length ? (
                 <div className="mt-6 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-5">
