@@ -313,7 +313,7 @@ export default function RankDetail() {
       <nav className="eyebrow flex flex-wrap gap-x-1.5" aria-label="breadcrumb">
         <Link to="/products" className="hover:underline">{t('list.products')}</Link>
         {path.map((p, k) => (
-          <span key={p.id}> › {k === 0 ? <Link to={`/products/map/${p.domain}`} className="hover:underline">{pick(p.name)}</Link> : pick(p.name)}</span>
+          <span key={p.id}> › <Link to={k === 0 ? `/products/map/${p.domain}` : `/products/c/${p.slug}`} className="hover:underline">{pick(p.name)}</Link></span>
         ))}
       </nav>
 
@@ -322,7 +322,9 @@ export default function RankDetail() {
           {photo ? <img src={imgUrl(photo)} alt="" className="w-full h-full object-cover" /> : <Pixel icon={node.icon} size={88} />}
         </span>
         <div className="min-w-0">
-          <p className="eyebrow">{leaf && parent && path.length > 1 ? `${parent.name?.en ?? ''}${parent.name?.en && lang !== 'en' ? ' · ' : ''}${lang !== 'en' ? pick(parent.name) : ''}` : node.name?.en}</p>
+          {leaf && parent && path.length > 1
+            ? <Link to={`/products/c/${parent.slug}`} className="eyebrow block hover:underline">{`${parent.name?.en ?? ''}${parent.name?.en && lang !== 'en' ? ' · ' : ''}${lang !== 'en' ? pick(parent.name) : ''}`}</Link>
+            : <p className="eyebrow">{node.name?.en}</p>}
           <h1 className="font-serif text-[44px] sm:text-[60px] leading-none mt-2">{pick(node.name)}</h1>
           {leaf && <p className="mt-3 text-muted text-lg">{[node.name?.en, lang !== 'ko' && node.name?.ko].filter((x) => x && x !== pick(node.name)).join(' · ')}</p>}
           {blurb && (
