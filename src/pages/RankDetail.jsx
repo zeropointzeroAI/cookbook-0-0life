@@ -5,7 +5,7 @@ import { useAuth } from '../lib/auth.jsx'
 import { useAsync } from '../lib/useAsync.js'
 import { getRankNode, getIngredient, getRecipesUsingNames, listItems, updateRankNode, saveIngredientRanking, uploadImage, imgUrl } from '../lib/api.js'
 import { RichBlurb, BlurbField } from '../components/RichBlurb.jsx'
-import { AI_SITES, blurbPrompt, extractJson } from '../lib/prompts.js'
+import { AI_SITES, blurbPrompt, productPrompt, extractJson } from '../lib/prompts.js'
 import { supabase } from '../lib/supabase.js'
 import { langOf, toNumber } from '../lib/importParse.js'
 import { platformOf } from '../lib/ingredients.js'
@@ -68,6 +68,29 @@ function TipFold({ title, text }) {
   )
 }
 
+// 复制提示词 → 打开 AI → 粘贴回复 → 一键填入
+function AiFill({ prompt, onFill, hint }) {
+  const [paste, setPaste] = useState('')
+  const [copied, setCopied] = useState(false)
+  const [msg, setMsg] = useState('')
+  const field = 'w-full rounded-lg border border-line bg-white px-3 py-2 text-[15px]'
+  return (
+    <div className="rounded-lg border border-line bg-white/60 p-4 grid gap-3">
+      <p className="text-[14px]">✨ AI 填写 <span className="text-muted">① 复制提示词 → ② 打开任一 AI 粘贴发送 → ③ 把回复整段粘贴到下面，点「一键填入」</span></p>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" onClick={async () => { await navigator.clipboard.writeText(prompt()); setCopied(true); setTimeout(() => setCopied(false), 1500) }} className="h-10 px-4 rounded-lg bg-primary text-white text-[14px]">{copied ? '已复制 ✓' : '复制提示词'}</button>
+        {AI_SITES.map((a) => <a key={a.name} href={a.url} target="_blank" rel="noopener" className="h-10 px-3 rounded-lg border border-line bg-white hover:bg-card text-[14px] inline-flex items-center">打开 {a.name} ↗</a>)}
+      </div>
+      <textarea rows={3} className={`${field} resize-y`} value={paste} onChange={(e) => setPaste(e.target.value)} placeholder={hint} />
+      <div className="flex items-center gap-3">
+        <button type="button" disabled={!paste.trim()} onClick={() => { try { onFill(extractJson(paste)); setPaste(''); setMsg('已填入 ✓ 可在「详细编辑」里检查') } catch { setMsg('没读到 JSON，请把 AI 回复的整段粘贴进来') } }}
+          className="h-10 px-4 rounded-lg border border-primary/60 bg-white text-[14px] disabled:opacity-50">一键填入</button>
+        {msg && <span className="text-[14px] text-muted">{msg}</span>}
+      </div>
+    </div>
+  )
+}
+
 function AdminPanel({ node, ingredientId, ranking, onSaved, mode = 'info', path = [], leaf = true }) {
   const { t, pick } = useI18n()
   const { user } = useAuth()
@@ -87,14 +110,16 @@ function AdminPanel({ node, ingredientId, ranking, onSaved, mode = 'info', path 
     setBusy(true); setMsg('')
     try {
       const lg = langOf(name)
+      const title = Object.fromEntries(Object.entries({ ...np.title, [lg]: np.title?.[lg] || name }).filter(([, v]) => v?.trim()).map(([k, v]) => [k, v.trim()]))
+      const summary = Object.fromEntries(Object.entries(np.summary || {}).filter(([, v]) => v?.trim()).map(([k, v]) => [k, v.trim()]))
       const { data: item, error } = await supabase.from('items').insert({
-        type: 'product', status: 'published', source_lang: lg, title: { [lg]: name }, cover_url: np.image.trim() || null,
+        type: 'product', status: 'published', source_lang: lg, title, summary, cover_url: np.image.trim() || null,
       }).select('id, title, cover_url, status').single()
       if (error) throw error
       const url = np.url.trim()
       const { error: e2 } = await supabase.from('product_details').insert({
         item_id: item.id, price: toNumber(np.price), currency: 'KRW', brand: np.brand.trim() || null,
-        affiliate_url: url || null, platform: url ? platformOf(url) : null, specs: {},
+        affiliate_url: url || null, platform: url ? platformOf(url) : null, specs: np.pack?.trim() ? { package: np.pack.trim() } : {},
       })
       if (e2) throw e2
       setList((a) => [...a, item]); setAll((a) => [...a, item]); setNp(null); setQ('')
@@ -205,17 +230,35 @@ function AdminPanel({ node, ingredientId, ranking, onSaved, mode = 'info', path 
           </div>
           {np && (
             <div className="rounded-lg border border-line bg-card p-4 grid gap-2">
-              <p className="text-[14px] text-muted">网站里还没有的产品，在这里新建，建好自动加入排行。图片、简介等以后可在产品页再补。</p>
+              <p className="text-[14px] text-muted">网站里还没有的产品，在这里新建，建好自动加入排行。</p>
               <input className={field} value={np.name} onChange={(e) => setNp({ ...np, name: e.target.value })} placeholder="产品名称（必填）" />
+              <input className={field} value={np.url} onChange={(e) => setNp({ ...np, url: e.target.value })} placeholder="购买链接（Coupang Partners 等）" />
               <div className="grid sm:grid-cols-2 gap-2">
-                <input className={field} value={np.brand} onChange={(e) => setNp({ ...np, brand: e.target.value })} placeholder="品牌" />
+                <div className="flex gap-2 items-center">
+                  {np.image.trim() && <img src={imgUrl(np.image.trim())} alt="" className="w-11 h-11 rounded-lg object-cover border border-line shrink-0" />}
+                  <input className={field} value={np.image} onChange={(e) => setNp({ ...np, image: e.target.value })} placeholder="产品图片网址" />
+                </div>
                 <input className={field} value={np.price} onChange={(e) => setNp({ ...np, price: e.target.value })} placeholder="价格（₩）" inputMode="numeric" />
               </div>
-              <input className={field} value={np.url} onChange={(e) => setNp({ ...np, url: e.target.value })} placeholder="购买链接（Coupang Partners 等）" />
-              <div className="flex gap-2 items-center">
-                {np.image.trim() && <img src={imgUrl(np.image.trim())} alt="" className="w-11 h-11 rounded-lg object-cover border border-line shrink-0" />}
-                <input className={field} value={np.image} onChange={(e) => setNp({ ...np, image: e.target.value })} placeholder="产品图片网址" />
-              </div>
+              <AiFill prompt={() => productPrompt({ name: np.name, url: np.url, ingredient: pick(node.name) })} hint='粘贴 AI 的回复，例如 {"title": {…}, "brand": "…", …}'
+                onFill={(j) => setNp((x) => ({ ...x,
+                  title: { ...(x.title || {}), ...(j.title || {}) }, summary: { ...(x.summary || {}), ...(j.summary || {}) },
+                  brand: j.brand || x.brand, pack: j.package || x.pack }))} />
+              <button type="button" onClick={() => setNp((x) => ({ ...x, open: !x.open }))} aria-expanded={!!np.open}
+                className="flex items-center justify-between gap-3 py-2 border-t border-line text-left text-[15px] hover:text-primary">
+                <span>详细编辑（三语名称、品牌、简介、规格）</span>
+                <span className="w-8 h-8 rounded-full border border-line grid place-items-center text-[20px] leading-none text-muted" aria-hidden>{np.open ? '−' : '+'}</span>
+              </button>
+              {np.open && (
+                <div className="grid gap-2">
+                  {LANGS.map(({ code: l, label }) => <input key={'t' + l} className={field} value={np.title?.[l] || ''} onChange={(e) => setNp((x) => ({ ...x, title: { ...(x.title || {}), [l]: e.target.value } }))} placeholder={`名称 · ${label}`} />)}
+                  <div className="grid sm:grid-cols-2 gap-2">
+                    <input className={field} value={np.brand} onChange={(e) => setNp({ ...np, brand: e.target.value })} placeholder="品牌" />
+                    <input className={field} value={np.pack || ''} onChange={(e) => setNp({ ...np, pack: e.target.value })} placeholder="规格（如 1kg）" />
+                  </div>
+                  {LANGS.map(({ code: l, label }) => <textarea key={'s' + l} rows={2} className={`${field} resize-y`} value={np.summary?.[l] || ''} onChange={(e) => setNp((x) => ({ ...x, summary: { ...(x.summary || {}), [l]: e.target.value } }))} placeholder={`简介 · ${label}`} />)}
+                </div>
+              )}
               <button type="button" disabled={busy || !np.name.trim()} onClick={createProduct} className="justify-self-start min-h-11 px-5 rounded-lg bg-primary text-white text-[15px] disabled:opacity-50">新建并加入排行</button>
             </div>
           )}
