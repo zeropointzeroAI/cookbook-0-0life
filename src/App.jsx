@@ -11,6 +11,7 @@ import Browse from './pages/Browse.jsx'
 import RecipeEditor from './pages/RecipeEditor.jsx'
 import Profile from './pages/Profile.jsx'
 import Settings from './pages/Settings.jsx'
+import CookPlan from './pages/CookPlan.jsx'
 import MeRedirect from './pages/MeRedirect.jsx'
 import Mission from './pages/Mission.jsx'
 import RecipeDetail from './pages/RecipeDetail.jsx'
@@ -78,6 +79,7 @@ function Shell() {
         <Route path="/u/:key" element={<Profile />} />
         <Route path="/me" element={<MeRedirect />} />
         <Route path="/settings" element={<Settings />} />
+        <Route path="/plan" element={<CookPlan />} />
         <Route path="*" element={<Soon title="404" />} />
       </Routes>
     </>

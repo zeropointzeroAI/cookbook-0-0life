@@ -447,3 +447,36 @@ export async function updateMyProfile(id, patch) {
   const { error } = await supabase.from('profiles').update({ ...patch, updated_at: new Date().toISOString() }).eq('id', id)
   if (error) throw error
 }
+
+// —— My Cook Plan（0016）——
+const PLAN_ITEM = `id, title, cover_url, recipe_details(servings, ingredients, minutes)`
+export async function listPlan(from, to) {
+  const { data, error } = await supabase.from('plan_entries').select(`id, day, slot, servings, position, item_id, item:items(${PLAN_ITEM})`)
+    .gte('day', from).lte('day', to).order('day').order('position').order('created_at')
+  if (error) throw error
+  return (data || []).map((e) => ({ ...e, item: e.item ? { ...e.item, recipe: one(e.item.recipe_details) } : null })).filter((e) => e.item)
+}
+export async function addPlanEntry({ day, slot, item_id, servings = 2, position = 0 }) {
+  const { error } = await supabase.from('plan_entries').insert({ day, slot, item_id, servings, position })
+  if (error) throw error
+}
+export const updatePlanEntry = (id, patch) => run(supabase.from('plan_entries').update(patch).eq('id', id))
+export const deletePlanEntry = (id) => run(supabase.from('plan_entries').delete().eq('id', id))
+// 把 [from, to] 这段的计划整段复制到往后 shiftDays 天
+export async function copyPlan(from, to, shiftDays) {
+  const rows = await run(supabase.from('plan_entries').select('day, slot, item_id, servings, position').gte('day', from).lte('day', to))
+  if (!rows.length) return 0
+  const add = (d) => { const x = new Date(d + 'T00:00:00'); x.setDate(x.getDate() + shiftDays); return ymd(x) }
+  await run(supabase.from('plan_entries').insert(rows.map((r) => ({ ...r, day: add(r.day) }))))
+  return rows.length
+}
+export const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+export async function listPlanChecks() {
+  const { data, error } = await supabase.from('plan_checks').select('key')
+  if (error) return new Set()
+  return new Set((data || []).map((r) => r.key))
+}
+export async function setPlanCheck(key, on) {
+  if (on) await supabase.from('plan_checks').upsert({ key }, { onConflict: 'user_id,key' })
+  else await supabase.from('plan_checks').delete().eq('key', key)
+}
