@@ -8,6 +8,7 @@ import ProductImporter from '../components/ProductImporter.jsx'
 import ProductManager from '../components/ProductManager.jsx'
 import ReviewQueue from '../components/ReviewQueue.jsx'
 import IngredientImporter from '../components/IngredientImporter.jsx'
+import ImageCompressor from '../components/ImageCompressor.jsx'
 import { useI18n } from '../lib/i18n.jsx'
 import { useAuth } from '../lib/auth.jsx'
 import { supabase } from '../lib/supabase.js'
@@ -25,7 +26,7 @@ export default function Admin() {
   const loc = useLocation()
   const nav = useNavigate()
   // 分页切换：网址里的 #review / #ingredients … 决定显示哪一页（旧的 #categories 归到排行榜页）
-  const TABS = ['review', 'ingredients', 'messages', 'hero', 'products', 'rankings', 'members']
+  const TABS = ['review', 'ingredients', 'messages', 'hero', 'products', 'rankings', 'images', 'members']
   const h = loc.hash.slice(1)
   const tab = TABS.includes(h) ? h : h === 'categories' ? 'rankings' : 'review'
   useEffect(() => { window.scrollTo({ top: 0 }) }, [tab])
@@ -56,7 +57,7 @@ export default function Admin() {
     <main className="max-w-5xl mx-auto px-4 sm:px-8 py-10 sm:py-16">
       <h1 className="font-serif text-4xl sm:text-5xl">{t('admin.title')}</h1>
       <nav className="mt-6 flex gap-x-1 overflow-x-auto border-b border-line text-[15px] -mx-4 px-4 sm:mx-0 sm:px-0" aria-label="admin" role="tablist">
-        {[['review', '待整理'], ['ingredients', '批量导入食材'], ['messages', t('admin.contact')], ['hero', t('admin.hero')], ['products', t('admin.products')], ['rankings', t('admin.rankings')], ['members', t('admin.members')]].map(([id, label]) => (
+        {[['review', '待整理'], ['ingredients', '批量导入食材'], ['messages', t('admin.contact')], ['hero', t('admin.hero')], ['products', t('admin.products')], ['rankings', t('admin.rankings')], ['images', '压缩旧图'], ['members', t('admin.members')]].map(([id, label]) => (
           <a key={id} role="tab" aria-selected={tab === id} href={`#/admin#${id}`} onClick={(e) => { e.preventDefault(); nav(`/admin#${id}`, { replace: true }) }}
             className={`shrink-0 px-3 py-3 -mb-px border-b-2 whitespace-nowrap ${tab === id ? 'border-primary text-ink font-medium' : 'border-transparent text-muted hover:text-ink'}`}>{label}</a>
         ))}
@@ -101,6 +102,13 @@ export default function Admin() {
         <RankingEditor />
         <h2 id="categories" className="font-serif text-2xl mt-14">{t('admin.categories')}</h2>
         <CategoryEditor />
+      </section>
+      )}
+
+      {tab === 'images' && (
+      <section className="mt-8">
+        <h2 className="font-serif text-2xl">一键压缩旧图</h2>
+        <ImageCompressor />
       </section>
       )}
 
