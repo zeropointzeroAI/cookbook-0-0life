@@ -77,7 +77,8 @@ function AdminPanel({ node, ingredientId, ranking, onSaved }) {
       <div className="grid gap-2">
         <span className="text-[15px]">{t('hub.photo')}</span>
         <div className="flex flex-wrap gap-2">
-          <input className={`${field} flex-1 min-w-[220px]`} value={image} onChange={(e) => setImage(e.target.value)} placeholder="https://images.unsplash.com/…" />
+          {image && <img src={imgUrl(image)} alt="" className="w-11 h-11 rounded-full object-cover border border-line shrink-0" />}
+          <input className={`${field} flex-1 min-w-[220px]`} value={image} onChange={(e) => setImage(e.target.value.trim())} placeholder="https://images.pexels.com/…" />
           <label className="min-h-11 px-4 rounded-lg border border-line bg-card hover:bg-white text-[15px] inline-flex items-center cursor-pointer">{t('hub.upload')}<input type="file" accept="image/*" hidden onChange={(e) => upload(e.target.files?.[0])} /></label>
         </div>
       </div>
