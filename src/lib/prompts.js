@@ -1,3 +1,4 @@
+import { looseJson } from './looseJson.js'
 // 给 AI（Claude / ChatGPT / Gemini / 豆包）的提示词：用户复制过去，AI 写好后再粘贴回网站
 
 export const AI_SITES = [
@@ -109,12 +110,7 @@ ${categories.map((c) => `- ${c.slug}：${c.label}`).join('\n')}`
 
 // 从 AI 的回答里取出 JSON（可能带 \`\`\`json 代码块或前后的说明文字）
 export function extractJson(text) {
-  const s = String(text || '').replace(/```(?:json)?/gi, '')
-  const start = s.search(/[[{]/)
-  if (start < 0) throw new Error('no json')
-  const open = s[start], close = open === '[' ? ']' : '}'
-  const end = s.lastIndexOf(close)
-  return JSON.parse(s.slice(start, end + 1).replace(/\/\/[^\n"]*$/gm, ''))
+  return looseJson(text)
 }
 
 // 食材 / 分类简介：让 AI 写三语简介，粘贴回来一键填入
