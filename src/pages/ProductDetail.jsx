@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { useI18n } from '../lib/i18n.jsx'
 import { useAuth } from '../lib/auth.jsx'
 import { useAsync } from '../lib/useAsync.js'
-import { getItem, getRecipesUsing, imgUrl } from '../lib/api.js'
+import { getItem, getRelatedRecipes, imgUrl } from '../lib/api.js'
 import { Byline, Price, Rating, RecipeCard } from '../components/Cards.jsx'
 import { ExternalIcon, PencilIcon } from '../components/Icons.jsx'
 import { platformOf, PLATFORM_LABEL, DISCLOSURE_KO } from '../lib/ingredients.js'
@@ -13,7 +13,7 @@ export default function ProductDetail() {
   const { t, pick } = useI18n()
   const { isAdmin } = useAuth()
   const item = useAsync(() => getItem(id), [id])
-  const recipes = useAsync(() => getRecipesUsing(id), [id])
+  const recipes = useAsync(() => getRelatedRecipes(id), [id])
   useEffect(() => { if (item.data) document.title = `${pick(item.data.title)} · 0.0_Cook` }, [item.data, pick])
 
   if (item.loading) return <main className="max-w-6xl mx-auto px-4 py-16 text-muted">{t('common.loading')}</main>

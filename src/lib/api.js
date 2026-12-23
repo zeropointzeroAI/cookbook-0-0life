@@ -96,6 +96,19 @@ export async function getRecipesUsing(productId) {
   return rows.map((r) => normalize(r.recipe)).filter(Boolean)
 }
 
+// 产品页「相关菜谱」：① 菜谱里直接链接了这个产品 ② 用到这个产品所属食材（名字或别名）的菜谱
+export async function getRelatedRecipes(productId) {
+  const [direct, links] = await Promise.all([
+    getRecipesUsing(productId).catch(() => []),
+    run(supabase.from('ingredient_products').select('ingredient:ingredients(name, aliases)').eq('product_id', productId)).catch(() => []),
+  ])
+  const names = [...new Set(links.flatMap((l) => [...Object.values(l.ingredient?.name || {}), ...(l.ingredient?.aliases || [])]).filter(Boolean))]
+  const byName = names.length ? await getRecipesUsingNames(names).catch(() => []) : []
+  const seen = new Set(); const out = []
+  for (const r of [...direct, ...byName]) if (r && !seen.has(r.id)) { seen.add(r.id); out.push(r) }
+  return out
+}
+
 export async function getIngredientLinks(lines) {
   if (!lines?.length) return new Map()
   const rows = await run(supabase.rpc('ingredient_links', { _lines: lines }))
