@@ -10,6 +10,8 @@ import MediaGallery, { mediaSlides } from '../components/MediaGallery.jsx'
 import { TagChips, RelatedProducts, Comments, RelatedRecipes } from '../components/RecipeExtras.jsx'
 import { Byline, CategoryLabel, Meta, Price, Rating } from '../components/Cards.jsx'
 import { PrinterIcon, DownloadIcon, PencilIcon, BookmarkIcon, StarIcon, MinusIcon, PlusIcon } from '../components/Icons.jsx'
+import { StepSegment } from '../components/StepMedia.jsx'
+import { youtubeId } from '../lib/video.js'
 
 function Stars({ itemId }) {
   const { t } = useI18n()
@@ -97,6 +99,8 @@ export default function RecipeDetail() {
   const canEdit = !!session && (isAdmin || it.author?.id === session.user.id)
   const base = r?.servings || 1
   const factor = servings ? servings / base : 1
+  const rawSteps = Array.isArray(r?.steps) ? r.steps : []
+  const stepVideoId = (Array.isArray(r?.media) ? r.media : []).map((m) => (m.type === 'video' ? youtubeId(m.url) : null)).find(Boolean) || null
   const steps = Array.isArray(r?.steps) ? r.steps.map((s) => (typeof s === 'string' ? [s, ''] : enFirst(s?.text, lang))) : []
   const prodLinks = links.data ?? []
   const byRole = (role) => prodLinks.filter((l) => l.role === role)
@@ -163,7 +167,15 @@ export default function RecipeDetail() {
               {steps.map((s, k) => (
                 <li key={k} className="grid grid-cols-[2.5rem_minmax(0,1fr)] gap-2">
                   <span className="font-serif text-[34px] leading-none text-primary">{k + 1}</span>
+                  <div className="min-w-0">
                     <p className="text-[19px] sm:text-[21px] leading-relaxed whitespace-pre-line">{s.filter(Boolean).join(' | ').replace(/\u200b/g, '')}</p>
+                    {rawSteps[k]?.images?.length > 0 && (
+                      <div className="mt-4 grid grid-cols-2 sm:grid-cols-3 gap-3 max-w-3xl">
+                        {rawSteps[k].images.map((u) => <img key={u} src={imgUrl(u)} alt="" loading="lazy" className="w-full aspect-[4/3] object-cover rounded-xl border border-line" />)}
+                      </div>
+                    )}
+                    <div className="no-print"><StepSegment videoId={stepVideoId} start={rawSteps[k]?.start ?? null} end={rawSteps[k]?.end ?? null} t={t} /></div>
+                  </div>
                 </li>
               ))}
             </ol>

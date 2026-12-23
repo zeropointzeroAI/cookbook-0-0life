@@ -19,3 +19,21 @@ export function parseVideo(raw) {
   if (/^https?:\/\//.test(url)) return { kind: 'link', url, embed: null, thumb: null }
   return null
 }
+
+// YouTube 视频编号（给步骤片段用）
+export function youtubeId(raw) {
+  const m = String(raw || '').match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([\w-]{11})/)
+  return m ? m[1] : null
+}
+// 秒 ↔ 「1:05」
+export const fmtTime = (s) => (s == null || s === '' ? '' : `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`)
+export function parseTime(v) {
+  const t = String(v || '').trim()
+  if (!t) return null
+  if (/^\d+$/.test(t)) return Number(t)
+  const m = t.match(/^(\d+):(\d{1,2})$/)
+  return m ? Number(m[1]) * 60 + Number(m[2]) : null
+}
+// 只有某一段的嵌入地址
+export const segmentEmbed = (id, start, end, autoplay = true) =>
+  `https://www.youtube.com/embed/${id}?rel=0&playsinline=1${start != null ? `&start=${start}` : ''}${end != null ? `&end=${end}` : ''}${autoplay ? '&autoplay=1' : ''}`

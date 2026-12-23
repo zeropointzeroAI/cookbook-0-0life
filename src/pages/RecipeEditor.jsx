@@ -8,14 +8,16 @@ import { suggestDietTags, mealTagFromCategory } from '../lib/tagSuggest.js'
 import { loadIngredientIndex, lineIngredientIds } from '../lib/ingredients.js'
 import { parseLine } from '../lib/ingredients.js'
 import { parsePasted, importFromUrl, imageFile } from '../lib/recipeImport.js'
-import { parseVideo } from '../lib/video.js'
+import { parseVideo, youtubeId } from '../lib/video.js'
+import { AI_SITES, recipeCreatePrompt } from '../lib/prompts.js'
+import { StepImages, SegmentMarker } from '../components/StepMedia.jsx'
 import { ArrowUpIcon, ArrowDownIcon, TrashIcon, PlusIcon } from '../components/Icons.jsx'
 
 const L3 = () => ({ zh: '', en: '', ko: '' })
 const tri = (v) => ({ zh: v?.zh ?? '', en: v?.en ?? '', ko: v?.ko ?? '' })
 const key = () => crypto.randomUUID()
 const newIng = () => ({ k: key(), amount: '', unit: '', name: L3(), buyMode: 'auto', buyUrl: '' })
-const newStep = () => ({ k: key(), text: L3() })
+const newStep = () => ({ k: key(), text: L3(), images: [], start: null, end: null })
 const newGroup = (name = L3()) => ({ k: key(), group: true, name, amount: '', unit: '', buyMode: 'auto', buyUrl: '' })
 
 // 旧数据（字符串）和新数据（对象）都转成编辑用的行
@@ -30,7 +32,7 @@ function toIngRow(raw) {
     buyUrl: buy?.url ?? '',
   }
 }
-const toStepRow = (s) => ({ k: key(), text: typeof s === 'string' ? { zh: '', en: s, ko: '' } : tri(s?.text) })
+const toStepRow = (s) => ({ k: key(), text: typeof s === 'string' ? { zh: '', en: s, ko: '' } : tri(s?.text), images: Array.isArray(s?.images) ? s.images : [], start: s?.start ?? null, end: s?.end ?? null })
 
 function move(list, i, d) {
   const j = i + d
@@ -82,6 +84,11 @@ export default function RecipeEditor() {
   const [paste, setPaste] = useState(null)
   const fileRef = useRef(null)
   const [imp, setImp] = useState({ open: !editing, text: '', url: '' })
+  const [ask, setAsk] = useState('') // 想做的菜名 / 网址
+  const [copied, setCopied] = useState(false)
+  const [filled, setFilled] = useState('')
+  const [detail, setDetail] = useState(editing) // 新建时默认收起，编辑已有菜谱时展开
+  const [segOpen, setSegOpen] = useState(null) // 正在标视频片段的步骤
 
   // 一键导入：把整理好的数据填进表单（会替换当前内容）
   function applyImport(d) {
@@ -99,6 +106,9 @@ export default function RecipeEditor() {
     if (tagSlugs.length) setTags((x) => [...new Set([...x, ...tagSlugs])])
     if (d.ingredients.length) setIngs(d.ingredients.map(toIngRow))
     if (d.steps.length) setSteps(d.steps.map(toStepRow))
+    if (d.video && parseVideo(d.video)?.embed) setMedia((m) => (m.some((x) => x.url === d.video) ? m : [...m, { type: 'video', url: d.video }]))
+    const nIng = d.ingredients.filter((x) => !(x && typeof x === 'object' && x.group)).length
+    setFilled(t('ai.filled').replace('{title}', d.title[lang] || d.title.zh || d.title.en || d.title.ko || '—').replace('{ings}', String(nIng)).replace('{steps}', String(d.steps.length)))
     const first = ['zh', 'en', 'ko'].find((l) => d.title[l])
     if (d.lang) setLang(d.lang); else if (first && !d.title[lang]) setLang(first)
   }
@@ -107,7 +117,7 @@ export default function RecipeEditor() {
     setMsg(null)
     try {
       applyImport(parsePasted(imp.text))
-      setImp({ open: false, text: '', url: '' })
+      setImp({ open: true, text: '', url: '' })
       setMsg({ type: 'ok', text: t('imp.done') })
     } catch { setMsg({ type: 'error', text: t('imp.badFormat') }) }
   }
@@ -115,11 +125,11 @@ export default function RecipeEditor() {
   async function importUrl() {
     setMsg(null); setBusy('import')
     try {
-      const d = await importFromUrl(imp.url.trim())
+      const d = await importFromUrl(ask.trim())
       applyImport(d)
       const f = imageFile(d.image)
       if (f) { try { setCover(await uploadImage(f, session.user.id, 'recipes')) } catch { /* 图片失败不影响其他内容 */ } }
-      setImp({ open: false, text: '', url: '' })
+      setImp({ open: true, text: '', url: '' })
       setMsg({ type: 'ok', text: t('imp.doneUrl').replace('{lang}', LANGS.find((x) => x.code === d.lang)?.label ?? d.lang) })
     } catch (e) {
       const m = e.message
@@ -237,7 +247,7 @@ export default function RecipeEditor() {
   async function save(nextStatus) {
     setMsg(null)
     const cleanIngs = ings.filter((x) => x.amount.trim() || Object.values(x.name).some((v) => v.trim()))
-    const cleanSteps = steps.filter((s) => Object.values(s.text).some((v) => v.trim()))
+    const cleanSteps = steps.filter((s) => Object.values(s.text).some((v) => v.trim()) || s.images?.length)
     if (!Object.values(title).some((v) => v.trim())) { setMsg({ type: 'error', text: t('editor.needTitle') }); return }
     if (nextStatus === 'published' && (!cleanIngs.some((x) => !x.group) || !cleanSteps.length)) { setMsg({ type: 'error', text: t('editor.needContent') }); return }
     setBusy('save')
@@ -265,7 +275,7 @@ export default function RecipeEditor() {
           amount: x.amount.trim(), unit: x.unit.trim(), name: tri(x.name),
           ...(x.buyMode === 'none' ? { buy: false } : x.buyMode === 'custom' && x.buyUrl.trim() ? { buy: { url: x.buyUrl.trim() } } : {}),
         })),
-        steps: cleanSteps.map((s) => ({ text: tri(s.text) })),
+        steps: cleanSteps.map((s) => ({ text: tri(s.text), ...(s.images?.length ? { images: s.images } : {}), ...(s.start != null ? { start: s.start, end: s.end ?? null } : {}) })),
         ...(media.length || hasMediaCol.current ? { media } : {}),
       }
       const { error: dErr } = await supabase.from('recipe_details').upsert(details)
@@ -303,6 +313,7 @@ export default function RecipeEditor() {
   if (!canEdit) return <main className="max-w-4xl mx-auto px-4 py-16"><p className="card p-6">{t('editor.noPermission')}</p></main>
 
   const langName = (l) => LANGS.find((x) => x.code === l)?.label ?? l
+  const mainVideoId = media.map((m) => (m.type === 'video' ? youtubeId(m.url) : null)).find(Boolean) || null
   const ph = (zh, en, ko) => ({ zh, en, ko })[lang]
 
   return (
@@ -310,38 +321,39 @@ export default function RecipeEditor() {
       <Link to={editing ? `/recipes/${id}` : '/recipes'} className="text-muted">← {t('editor.back')}</Link>
       <h1 className="font-serif text-[40px] sm:text-[56px] leading-tight mt-4">{editing ? t('editor.editTitle') : t('home.add')}</h1>
 
-      {/* 一键导入：粘贴 Claude 整理好的菜谱，或者粘贴菜谱网址 */}
-      <section className="card p-5 sm:p-7 mt-6">
-        <button type="button" className="w-full flex items-center justify-between text-left" onClick={() => setImp((v) => ({ ...v, open: !v.open }))} aria-expanded={imp.open}>
-          <span className="font-serif text-[24px] sm:text-[28px]">{t('imp.title')}</span>
-          <span className="text-muted text-sm">{imp.open ? '−' : '+'}</span>
-        </button>
-        {imp.open && (
-          <div className="mt-4 grid gap-6">
-            <div className="grid gap-2">
-              <span className="text-sm font-medium">{t('imp.urlLabel')}</span>
-              <div className="flex gap-2">
-                <input className="input" type="url" inputMode="url" placeholder="https://…" value={imp.url}
-                  onChange={(e) => setImp({ ...imp, url: e.target.value })} onKeyDown={(e) => { if (e.key === 'Enter' && imp.url.trim()) importUrl() }} />
-                <button type="button" className="btn-primary min-h-11 px-5 whitespace-nowrap" disabled={!imp.url.trim() || !!busy} onClick={importUrl}>
-                  {busy === 'import' ? t('imp.reading') : t('imp.read')}
-                </button>
-              </div>
-              <span className="text-[13px] text-muted">{t('imp.urlHint')}</span>
-            </div>
-            <div className="grid gap-2">
-              <span className="text-sm font-medium">{t('imp.pasteLabel')}</span>
-              <textarea className="input min-h-32 font-mono text-[13px]" value={imp.text} placeholder={t('imp.pastePh')}
-                onChange={(e) => setImp({ ...imp, text: e.target.value })} />
-              <div className="flex flex-wrap items-center gap-3">
-                <button type="button" className="btn-primary min-h-11 px-5" disabled={!imp.text.trim() || !!busy} onClick={importText}>{t('imp.fill')}</button>
-                <span className="text-[13px] text-muted">{t('imp.pasteHint')}</span>
-              </div>
-            </div>
-          </div>
-        )}
+      {/* ✨ AI 写菜谱：写菜名或贴网址 → 生成提示词 → 去 AI → 粘贴回来一键填入 */}
+      <section className="card p-5 sm:p-7 mt-6 grid gap-4">
+        <h2 className="font-serif text-[24px] sm:text-[28px]">{t('ai.title')}</h2>
+        <label className="grid gap-2">
+          <span className="text-sm font-medium">{t('ai.inputLabel')}</span>
+          <input className="input text-lg" value={ask} placeholder={t('ai.inputPh')} onChange={(e) => setAsk(e.target.value)} />
+        </label>
+        <p className="text-[13px] text-muted">{t('ai.steps')}</p>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className="btn-primary min-h-11 px-5" disabled={!ask.trim()}
+            onClick={async () => { await navigator.clipboard.writeText(recipeCreatePrompt(ask)); setCopied(true); setTimeout(() => setCopied(false), 1500) }}>
+            {copied ? t('ai.copied') : t('ai.copy')}
+          </button>
+          {AI_SITES.map((a) => <a key={a.name} href={a.url} target="_blank" rel="noopener" className="btn-outline min-h-11">{t('ai.open')} {a.name} ↗</a>)}
+          {/^https?:\/\//i.test(ask.trim()) && !/youtube|youtu\.be|bilibili|vimeo/i.test(ask) && (
+            <button type="button" className="min-h-11 px-3 text-sm text-muted underline" disabled={!!busy} onClick={importUrl}>{busy === 'import' ? t('imp.reading') : t('ai.readDirect')}</button>
+          )}
+        </div>
+        <textarea className="input min-h-28 font-mono text-[13px]" value={imp.text} placeholder={t('ai.pastePh')}
+          onChange={(e) => setImp({ ...imp, text: e.target.value })} />
+        <div className="flex flex-wrap items-center gap-3">
+          <button type="button" className="btn-outline min-h-11 px-5 border-primary/60" disabled={!imp.text.trim() || !!busy} onClick={importText}>{t('ai.fill')}</button>
+          {filled && <span className="text-[14px] text-[#3F5A2E]">✓ {filled}</span>}
+        </div>
       </section>
 
+      <button type="button" onClick={() => setDetail((x) => !x)} aria-expanded={detail}
+        className="mt-6 w-full card px-5 sm:px-7 py-4 flex items-center justify-between gap-3 text-left hover:border-primary/60">
+        <span className="text-[17px] font-medium">{t('ai.detail')}</span>
+        <span className="w-9 h-9 rounded-full border border-line grid place-items-center text-[22px] leading-none text-muted" aria-hidden>{detail ? '−' : '+'}</span>
+      </button>
+
+      {detail && <>
       {/* 语言切换：所有文字框都显示当前选的语言 */}
       <div className="sticky top-[64px] z-20 -mx-4 sm:mx-0 mt-6 px-4 sm:px-4 py-3 bg-bg/95 backdrop-blur border-y sm:border sm:rounded-xl border-line flex flex-wrap items-center gap-2">
         <span className="text-sm text-muted mr-1">{t('editor.writingIn')}</span>
@@ -536,6 +548,22 @@ export default function RecipeEditor() {
                 {['zh', 'en', 'ko'].filter((l) => l !== lang && s.text[l]).length > 0 && (
                   <p className="mt-1.5 text-[13px] text-muted line-clamp-2">{['zh', 'en', 'ko'].filter((l) => l !== lang && s.text[l]).map((l) => s.text[l]).join(' · ')}</p>
                 )}
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  <StepImages images={s.images} userId={session.user.id} label={t('step.images')}
+                    onChange={(images) => setSteps((xs) => xs.map((x) => (x.k === s.k ? { ...x, images } : x)))} />
+                  <button type="button" onClick={() => setSegOpen(segOpen === s.k ? null : s.k)}
+                    className={`h-9 px-3 rounded-lg border text-[13px] ${s.start != null ? 'border-primary/60 text-primary bg-white' : 'border-dashed border-line bg-card text-muted hover:bg-white'}`}>
+                    🎬 {t('step.video')}{s.start != null ? ` ${Math.floor(s.start / 60)}:${String(s.start % 60).padStart(2, '0')}${s.end != null ? `–${Math.floor(s.end / 60)}:${String(s.end % 60).padStart(2, '0')}` : ''}` : ''}
+                  </button>
+                </div>
+                {segOpen === s.k && (
+                  <div className="mt-3">
+                    {mainVideoId
+                      ? <SegmentMarker videoId={mainVideoId} start={s.start} end={s.end} t={t}
+                          onChange={(start, end) => setSteps((xs) => xs.map((x) => (x.k === s.k ? { ...x, start, end } : x)))} />
+                      : <p className="text-[13px] text-muted rounded-lg border border-dashed border-line p-3">{t('step.needVideo')}</p>}
+                  </div>
+                )}
               </div>
               <div className="flex flex-col">
                 <button type="button" className="w-9 h-9 grid place-items-center text-muted" aria-label="Up" onClick={() => setSteps(move(steps, i, -1))}><ArrowUpIcon width={16} /></button>
@@ -547,6 +575,8 @@ export default function RecipeEditor() {
         </ol>
         <button type="button" className="btn-outline min-h-10 text-sm mt-3" onClick={() => setSteps([...steps, newStep()])}><PlusIcon width={16} /> {t('editor.addStep')}</button>
       </section>
+
+      </>}
 
       {/* 底部操作栏 */}
       <div className="fixed bottom-0 inset-x-0 z-40 bg-card border-t border-line shadow-[0_-8px_24px_rgba(32,25,20,.08)] px-4 py-3 pb-[max(12px,env(safe-area-inset-bottom))]">

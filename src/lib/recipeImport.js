@@ -21,7 +21,8 @@ export function parsePasted(text) {
     if (typeof x === 'string') return x
     return { amount: String(x?.amount ?? ''), unit: String(x?.unit ?? ''), name: tri(x?.name) }
   })
-  const steps = (Array.isArray(d.steps) ? d.steps : []).map((x) => ({ text: tri(x?.text ?? x) }))
+  const sec = (v) => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v)) ? null : Math.max(0, Math.round(Number(v))))
+  const steps = (Array.isArray(d.steps) ? d.steps : []).map((x) => ({ text: tri(x?.text ?? x), start: sec(x?.start), end: sec(x?.end) }))
   return {
     title: tri(d.title), summary: tri(d.summary),
     minutes: d.minutes ?? '', difficulty: ['easy', 'medium', 'hard'].includes(d.difficulty) ? d.difficulty : 'easy',
@@ -29,6 +30,7 @@ export function parsePasted(text) {
     categories: Array.isArray(d.categories) ? d.categories : [],
     cover: typeof d.cover === 'string' ? d.cover : '',
     tags: Array.isArray(d.tags) ? d.tags.map((x) => String(x).toLowerCase()) : [],
+    video: typeof d.video === 'string' ? d.video.trim() : '',
     ingredients: ings, steps,
   }
 }
