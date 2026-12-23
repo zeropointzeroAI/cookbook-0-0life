@@ -40,6 +40,8 @@ export function loadIngredientIndex() {
             ...['en', 'zh', 'ko'].map((l) => i.name?.[l] && { key: String(i.name[l]).toLowerCase(), id: i.target, han: isHan(i.name[l]) }),
             ...(i.aliases ?? []).map((a) => a && { key: String(a).toLowerCase(), id: i.target, han: isHan(a) }),
           ])
+          // 英文名自动加复数：carrot → carrots，potato → potatoes，berry → berries
+          .flatMap((x) => (!x || x.han || /s$/.test(x.key) ? [x] : [x, { ...x, key: /[^aeiou]y$/.test(x.key) ? x.key.slice(0, -1) + 'ies' : /(o|ch|sh|x)$/.test(x.key) ? x.key + 'es' : x.key + 's' }]))
           .filter((x) => x && x.key.length >= (x.han ? 1 : 2))
           // 长的先匹配：「unsweetened almond milk」先认成杏仁奶，不会只认出 milk
           .sort((a, b) => b.key.length - a.key.length)
