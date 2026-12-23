@@ -192,7 +192,7 @@ export default function RankDetail() {
         ))}
       </nav>
 
-      <div className="mt-6 flex flex-col sm:flex-row sm:items-center gap-5 sm:gap-10">
+      <div className="mt-6 flex flex-col sm:flex-row sm:items-start gap-5 sm:gap-10">
         <span className="w-36 h-36 sm:w-56 sm:h-56 shrink-0 rounded-full overflow-hidden bg-[#F3F2EF] border border-line grid place-items-center">
           {photo ? <img src={imgUrl(photo)} alt="" className="w-full h-full object-cover" /> : <Pixel icon={node.icon} size={88} />}
         </span>
