@@ -174,7 +174,13 @@ async function shrinkImage(file, max = 1200) {
 // 从粘贴事件里取图片（截图后 Ctrl+V）
 export const imageFromClipboard = (e) => [...(e.clipboardData?.items || [])].find((x) => x.type.startsWith('image/'))?.getAsFile() || null
 
-export async function uploadImage(file, userId, folder = 'uploads') {
+// opts.crop：上传前先弹出裁切框（宽高比，例如 4/3、1）；opts.round：圆形预览。取消裁切就返回 null，什么都不传
+export async function uploadImage(file, userId, folder = 'uploads', opts = {}) {
+  if (opts.crop) {
+    const { cropImage } = await import('./crop.jsx')
+    file = await cropImage(file, opts.crop, { round: opts.round })
+    if (!file) return null
+  }
   file = await shrinkImage(file)
   const ext = (file.name?.split('.').pop() || 'jpg').toLowerCase()
   const path = `${userId}/${folder}/${crypto.randomUUID()}.${ext}`
