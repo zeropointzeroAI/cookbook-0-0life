@@ -494,7 +494,9 @@ export async function listShoppingLists() {
   return data || []
 }
 export async function saveShoppingList(row) {
-  const { data, error } = await supabase.from('shopping_lists').insert(row).select().single()
+  let { data, error } = await supabase.from('shopping_lists').insert(row).select().single()
+  // 还没跑 0018（没有 menu 栏位）：先不存菜单，弹窗里按日期范围现场读取
+  if (error && row.menu && /menu/.test(error.message || '')) { const { menu, ...rest } = row; ({ data, error } = await supabase.from('shopping_lists').insert(rest).select().single()) }
   if (error) throw error
   return data
 }

@@ -278,12 +278,12 @@ function ListIndex({ lists, onOpen }) {
       <h2 className="font-serif text-[26px] sm:text-[32px] leading-none">{t('plan.myLists')}</h2>
       <div className="mt-5 grid sm:grid-cols-2 lg:grid-cols-3 border-t border-l border-line">
         {lists.map((l) => {
-          const done = (l.checked || []).length, all = (l.items || []).length
+          const done = (l.checked || []).length, all = (l.items || []).length, dishes = (l.menu || []).length
           return (
             <button key={l.id} onClick={() => onOpen(l.id)} className="text-left border-r border-b border-line px-5 sm:px-6 py-5 flex items-baseline justify-between gap-3 hover:bg-card hover:text-primary">
               <span className="min-w-0">
                 <span className="block font-medium text-[16px] sm:text-[17px] leading-snug truncate">{l.name}</span>
-                <span className="block mt-1 text-[13px] text-muted">{fmtDate(l.created_at)} · {t('plan.bought').replace('{n}', done).replace('{all}', all)}</span>
+                <span className="block mt-1 text-[13px] text-muted">{fmtDate(l.created_at)}{dishes ? ` · ${t('plan.nDishes').replace('{n}', dishes)}` : ''} · {t('plan.bought').replace('{n}', done).replace('{all}', all)}</span>
               </span>
               <span className="text-muted">→</span>
             </button>
@@ -295,7 +295,12 @@ function ListIndex({ lists, onOpen }) {
 }
 
 function ListModal({ list, onChange, onClose }) {
-  const { t, lang } = useI18n()
+  const { t, lang, pick } = useI18n()
+  const [view, setView] = useState('menu') // 先看这周的菜谱，点「查看清单」看购物清单
+  // 旧记录没有存菜单：按日期范围现场读取
+  const live = useAsync(() => ((list.menu || []).length || !list.from_day ? Promise.resolve(null) : listPlan(list.from_day, list.to_day).catch(() => [])), [list.id])
+  const menu = (list.menu || []).length ? list.menu : (live.data || []).map((e) => ({ day: e.day, slot: e.slot, id: e.item_id, title: e.item.title, cover: e.item.cover_url, minutes: e.item.recipe?.minutes }))
+  const menuDays = [...new Set(menu.map((m) => m.day))].sort()
   useEffect(() => {
     const k = (e) => e.key === 'Escape' && onClose()
     const after = () => document.body.classList.remove('print-list')
@@ -344,13 +349,46 @@ function ListModal({ list, onChange, onClose }) {
       <div role="dialog" aria-modal="true" aria-labelledby="list-title" onClick={(e) => e.stopPropagation()}
         className="list-sheet w-full max-w-xl max-h-[88vh] overflow-y-auto bg-[#FBFAF6] rounded-2xl shadow-2xl">
         <div className="sticky top-0 bg-[#FBFAF6] flex items-center justify-end gap-1 px-3 pt-3 no-print">
-          <button onClick={print} className="h-10 px-4 mr-auto rounded-lg bg-primary text-white text-[15px] font-medium inline-flex items-center gap-2">
+          {view === 'menu'
+            ? <button onClick={() => setView('shop')} className="h-10 px-4 rounded-lg bg-primary text-white text-[15px] font-medium inline-flex items-center gap-2">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01" /></svg>{t('plan.viewList')}
+              </button>
+            : <button onClick={() => setView('menu')} className="h-10 px-4 rounded-lg border border-line bg-white text-[15px] inline-flex items-center gap-2">← {t('plan.viewMenu')}</button>}
+          <button onClick={print} className="h-10 px-4 mr-auto rounded-lg border border-line bg-white text-[15px] inline-flex items-center gap-2">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden><path d="M7 9V3h10v6M7 17H4v-7h16v7h-3M7 14h10v7H7z" /></svg>{t('plan.print')}
           </button>
           <button onClick={rename} className="icon-btn" aria-label={t('plan.rename')} data-tip={t('plan.rename')}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M4 20h4L19 9l-4-4L4 16z" /><path d="m13.5 6.5 4 4" /></svg></button>
           <button onClick={remove} className="icon-btn" aria-label={t('plan.deleteList')} data-tip={t('plan.deleteList')}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round" aria-hidden><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg></button>
           <button onClick={onClose} className="icon-btn text-[22px]" aria-label={t('plan.close')} data-tip={t('plan.close')}>×</button>
         </div>
+        {view === 'menu' ? (
+        <div className="px-6 sm:px-8 pb-8 pt-2">
+          <p className="eyebrow">0.0_Cook · {t('plan.weekMenu')}</p>
+          <h2 id="list-title" className="font-serif text-[30px] leading-tight mt-2">{list.name}</h2>
+          <p className="mt-1 text-[14px] text-muted">{range}{range && ' · '}{t('plan.nDishes').replace('{n}', menu.length)}</p>
+          {live.loading && !menu.length ? <p className="mt-6 text-muted">{t('common.loading')}</p> : !menu.length ? <p className="mt-6 text-muted">{t('plan.emptyPlan')}</p> : (
+            <ol className="mt-5 border-t border-line">
+              {menuDays.map((d) => (
+                <li key={d} className="py-4 border-b border-line flex gap-4">
+                  <span className="w-12 shrink-0 text-center">
+                    <span className="block text-[12px] text-muted">{parse(d).toLocaleDateString(locale(lang), { weekday: 'short' })}</span>
+                    <span className="block font-serif text-[24px] leading-tight">{parse(d).getDate()}</span>
+                  </span>
+                  <ul className="flex-1 min-w-0 grid gap-2">
+                    {menu.filter((m) => m.day === d).sort((a, b) => SLOTS.indexOf(a.slot) - SLOTS.indexOf(b.slot)).map((m, k) => (
+                      <li key={m.id + k} className="flex items-center gap-3">
+                        {m.cover ? <img src={imgUrl(m.cover)} alt="" className="w-12 h-9 rounded object-cover shrink-0" /> : <span className="w-12 h-9 rounded bg-card shrink-0" />}
+                        <a href={`${import.meta.env.BASE_URL}#/recipes/${m.id}`} className="flex-1 min-w-0 text-[16px] leading-snug hover:text-primary">{pick(m.title)}</a>
+                        <span className="text-[12px] text-muted whitespace-nowrap">{t('plan.' + m.slot)}{m.minutes ? ` · ${m.minutes} min` : ''}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </li>
+              ))}
+            </ol>
+          )}
+        </div>
+        ) : (
         <div className="px-6 sm:px-8 pb-8 pt-2">
           <p className="eyebrow">0.0_Cook · {t('plan.shopping')}</p>
           <h2 id="list-title" className="font-serif text-[30px] leading-tight mt-2">{list.name}</h2>
@@ -383,6 +421,7 @@ function ListModal({ list, onChange, onClose }) {
           )}
           {Object.values(buys).some(Boolean) && <p className="mt-3 text-[12px] text-muted no-print">{t('ingredient.affiliateNote')}</p>}
         </div>
+        )}
       </div>
     </div>,
     document.body,
@@ -559,7 +598,8 @@ export function CookPlanBody({ compact = false }) {
         <SaveListDialog defaultName={rangeText} count={buildShopping(entries, idx.data, lang).length} onClose={() => setNaming(false)}
           onSave={async (name) => {
             const items = buildShopping(entries, idx.data, lang).map((x) => ({ key: x.key, id: x.id, label: x.label, qty: fmtQty(x, t), n: x.recipes.size, mass: Math.round(x.mass) || 0, count: Math.round(x.count * 10) / 10 || 0 }))
-            const row = await saveShoppingList({ name, from_day: from, to_day: to, items })
+            const menu = sorted(entries).sort((a, b) => a.day.localeCompare(b.day)).map((e) => ({ day: e.day, slot: e.slot, id: e.item_id, title: e.item.title, cover: e.item.cover_url, minutes: e.item.recipe?.minutes || null }))
+            const row = await saveShoppingList({ name, from_day: from, to_day: to, items, menu })
             setLists((a) => [row, ...a]); setNaming(false); setOpenId(row.id)
           }} />
       )}
