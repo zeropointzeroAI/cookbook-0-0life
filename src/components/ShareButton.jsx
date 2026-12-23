@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import QRCode from 'qrcode'
 import { useI18n } from '../lib/i18n.jsx'
+import { BrandIcon } from './BrandIcons.jsx'
+const LinkIcon = () => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1" /><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" /></svg>
+const MoreIcon = () => <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg>
+
 
 const ShareIcon = (p) => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" {...p}><path d="M12 3v13M7 8l5-5 5 5M5 14v6h14v-6" /></svg>
 const touch = () => typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches
@@ -51,12 +55,12 @@ export default function ShareButton({ url, title = '', text = '', round = false,
             </div>
           ) : (
             <>
-              <button role="menuitem" type="button" className={item} onClick={() => copy(t('share.copied'))}>🔗 {t('share.copy')}</button>
-              <button role="menuitem" type="button" className={item} onClick={wechat}>💬 {t('share.wechat')}</button>
-              <button role="menuitem" type="button" className={item} onClick={() => copy(t('share.kakaoHint'))}>🟡 {t('share.kakao')}</button>
-              <a role="menuitem" className={item} target="_blank" rel="noopener" href={`https://www.facebook.com/sharer/sharer.php?u=${u}`}>📘 Facebook</a>
-              <a role="menuitem" className={item} target="_blank" rel="noopener" href={`https://twitter.com/intent/tweet?url=${u}&text=${tt}`}>✖ X</a>
-              {navigator.share && <button role="menuitem" type="button" className={item} onClick={() => navigator.share({ title, text, url }).catch(() => {})}>⋯ {t('share.more')}</button>}
+              <button role="menuitem" type="button" className={item} onClick={() => copy(t('share.copied'))}><LinkIcon /> {t('share.copy')}</button>
+              <button role="menuitem" type="button" className={item} onClick={wechat}><BrandIcon name="wechat" /> {t('share.wechat')}</button>
+              <button role="menuitem" type="button" className={item} onClick={() => copy(t('share.kakaoHint'))}><BrandIcon name="kakao" /> {t('share.kakao')}</button>
+              <a role="menuitem" className={item} target="_blank" rel="noopener" href={`https://www.facebook.com/sharer/sharer.php?u=${u}`}><BrandIcon name="facebook" /> Facebook</a>
+              <a role="menuitem" className={item} target="_blank" rel="noopener" href={`https://twitter.com/intent/tweet?url=${u}&text=${tt}`}><BrandIcon name="x" /> X</a>
+              {navigator.share && <button role="menuitem" type="button" className={item} onClick={() => navigator.share({ title, text, url }).catch(() => {})}><MoreIcon /> {t('share.more')}</button>}
             </>
           )}
           {note && <p className="px-4 py-2 text-[13px] text-[#3F5A2E] border-t border-line">{note}</p>}
