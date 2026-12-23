@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { useI18n, LANGS } from '../lib/i18n.jsx'
 import { useAuth } from '../lib/auth.jsx'
 import { useAsync } from '../lib/useAsync.js'
-import { getRankNode, getIngredient, getRecipesUsingNames, listItems, updateRankNode, saveIngredientRanking, uploadImage, imgUrl, imgFromPaste, isCoupangBanner, BANNER_WARN, imageFromClipboard } from '../lib/api.js'
+import { getRankNode, getIngredient, wikiEditNode, getNodeEditLog, revertNodeEdit, getRecipesUsingNames, listItems, updateRankNode, saveIngredientRanking, uploadImage, imgUrl, imgFromPaste, isCoupangBanner, BANNER_WARN, imageFromClipboard } from '../lib/api.js'
 import { RichBlurb, BlurbField } from '../components/RichBlurb.jsx'
 import { AI_SITES, blurbPrompt, productPrompt, extractJson } from '../lib/prompts.js'
 import { supabase } from '../lib/supabase.js'
@@ -105,7 +105,7 @@ function AiFill({ prompt, onFill, hint }) {
 
 function AdminPanel({ node, ingredientId, ranking, onSaved, mode = 'info', path = [], leaf = true }) {
   const { t, pick } = useI18n()
-  const { user } = useAuth()
+  const { user, isAdmin } = useAuth()
   const [image, setImage] = useState(node.image_url || '')
   const [blurb, setBlurb] = useState(node.blurb || {})
   const hasTips = node.tips !== undefined // 数据库还没加 tips 栏位时不保存它
@@ -157,7 +157,7 @@ function AdminPanel({ node, ingredientId, ranking, onSaved, mode = 'info', path 
       setBlurb(next); setPaste(''); setAiMsg('已填入 ✓ 检查一下再点「保存」')
     } catch { setAiMsg('没读到 JSON，请把 AI 回复的整段粘贴进来') }
   }
-  useEffect(() => { listItems({ type: 'product', limit: 500, drafts: true }).then(setAll).catch(() => {}) }, [])
+  useEffect(() => { if (mode === 'rank') listItems({ type: 'product', limit: 500, drafts: true }).then(setAll).catch(() => {}) }, [mode])
 
   const move = (k, d) => setList((a) => { const b = [...a]; const j = k + d; if (j < 0 || j >= b.length) return a; [b[k], b[j]] = [b[j], b[k]]; return b })
   const hits = q.trim() ? all.filter((p) => !list.some((x) => x.id === p.id) && JSON.stringify(p.title).toLowerCase().includes(q.trim().toLowerCase())).slice(0, 8) : []
@@ -165,7 +165,14 @@ function AdminPanel({ node, ingredientId, ranking, onSaved, mode = 'info', path 
   const save = async () => {
     setBusy(true); setMsg('')
     try {
-      if (mode === 'info') await updateRankNode(node.id, { image_url: image || null, blurb, ...(hasTips ? { tips } : {}) })
+      if (mode === 'info') {
+        const patch = { image_url: image || null, blurb, ...(hasTips ? { tips } : {}) }
+        if (!leaf) await updateRankNode(node.id, patch) // 分类页：管理员直接改
+        else {
+          try { await wikiEditNode(node.id, { ...patch, tips: hasTips ? tips : node.tips }) }
+          catch (e) { if (isAdmin && /wiki_edit_node|PGRST202|schema cache/i.test(e.message || e.code || '')) await updateRankNode(node.id, patch); else throw e }
+        }
+      }
       if (mode === 'rank' && ingredientId) await saveIngredientRanking(ingredientId, list.map((p) => p.id))
       setMsg(t('cat.saved')); onSaved()
     } catch (e) { setMsg(e.message) } finally { setBusy(false) }
@@ -173,7 +180,10 @@ function AdminPanel({ node, ingredientId, ranking, onSaved, mode = 'info', path 
   const field = 'w-full rounded-lg border border-line bg-white px-3 py-2 text-[15px]'
   return (
     <section className="mt-8 rounded-xl border border-primary/40 bg-primary/5 p-5 grid gap-5">
-      <p className="text-[17px] font-medium">{mode === 'rank' ? t('hub.order') : t('hub.admin')}</p>
+      <div>
+        <p className="text-[17px] font-medium">{mode === 'rank' ? t('hub.order') : leaf ? t('wiki.title') : t('hub.admin')}</p>
+        {mode === 'info' && leaf && <p className="mt-1 text-[14px] text-muted">{t('wiki.hint')}</p>}
+      </div>
       {mode === 'info' && <>
       <div className="grid gap-2">
         <label className="justify-self-start min-h-11 px-4 rounded-lg border border-line bg-card hover:bg-white text-[15px] inline-flex items-center cursor-pointer">{t('hub.upload')}<input type="file" accept="image/*" hidden onChange={(e) => upload(e.target.files?.[0])} /></label>
@@ -297,11 +307,56 @@ function AdminPanel({ node, ingredientId, ranking, onSaved, mode = 'info', path 
   )
 }
 
+// Wiki 编辑记录：显示最近编辑的人；点开看全部，管理员可以恢复到某次编辑之前
+function EditLog({ nodeId, tick, onReverted }) {
+  const { t, lang } = useI18n()
+  const { isAdmin } = useAuth()
+  const log = useAsync(() => getNodeEditLog(nodeId), [nodeId, tick])
+  const [open, setOpen] = useState(false)
+  const [busy, setBusy] = useState(null)
+  const rows = log.data || []
+  if (!rows.length) return null
+  const fmt = (iso) => new Date(iso).toLocaleDateString(lang === 'zh' ? 'zh-CN' : lang, { year: 'numeric', month: 'short', day: 'numeric' })
+  const who = (r) => r.display_name || t('wiki.someone')
+  const what = (r) => {
+    const b = r.before || {}, a = r.after || {}, out = []
+    if ((b.image_url || '') !== (a.image_url || '')) out.push(t('wiki.fPhoto'))
+    if (JSON.stringify(b.blurb || {}) !== JSON.stringify(a.blurb || {})) out.push(t('wiki.fBlurb'))
+    if (JSON.stringify(b.tips || {}) !== JSON.stringify(a.tips || {})) out.push(t('wiki.fTips'))
+    return out.join(' · ')
+  }
+  const revert = async (r) => {
+    if (!window.confirm(t('wiki.revertAsk'))) return
+    setBusy(r.id)
+    try { await revertNodeEdit(r.id); onReverted() } catch (e) { window.alert(e.message) } finally { setBusy(null) }
+  }
+  return (
+    <div className="text-[14px] text-muted">
+      <button onClick={() => setOpen((x) => !x)} className="hover:text-ink underline-offset-4 hover:underline">
+        {t('wiki.last').replace('{who}', who(rows[0])).replace('{date}', fmt(rows[0].created_at))} · {t('wiki.history').replace('{n}', rows.length)}
+      </button>
+      {open && (
+        <ol className="mt-3 card divide-y divide-line max-w-xl text-ink">
+          {rows.map((r) => (
+            <li key={r.id} className="flex items-center gap-3 px-4 py-2.5">
+              <span className="flex-1 min-w-0">
+                <span className="block text-[15px]">{who(r)} <span className="text-muted">· {fmt(r.created_at)}</span></span>
+                <span className="block text-[13px] text-muted">{what(r) || t('wiki.fNone')}{r.reverted ? ` · ${t('wiki.reverted')}` : ''}</span>
+              </span>
+              {isAdmin && !r.reverted && <button disabled={busy === r.id} onClick={() => revert(r)} className="h-9 px-3 rounded-lg border border-line bg-white hover:bg-card text-[13px] disabled:opacity-50">{t('wiki.revert')}</button>}
+            </li>
+          ))}
+        </ol>
+      )}
+    </div>
+  )
+}
+
 // 食材 / 用品页（排版 B）：圆形照片 + 路径 + 简介，下面是商品排行卡片，再下面是用到它的菜谱
 export default function RankDetail() {
   const { slug } = useParams()
   const { t, pick, lang } = useI18n()
-  const { isAdmin } = useAuth()
+  const { isAdmin, user } = useAuth()
   const [tick, setTick] = useState(0)
   const [editing, setEditing] = useState(null) // null | 'info' | 'rank'
   const [tab, setTab] = useState('all')
@@ -325,6 +380,7 @@ export default function RankDetail() {
   const blurb = pick(node.blurb) || ing.data?.ingredient?.description || ''
   const en = lang !== 'en' && node.name?.en
   const domainRoot = path[0]
+  const canEdit = isAdmin || (!!user && leaf)
 
   return (
     <main className="max-w-6xl mx-auto px-4 sm:px-8 lg:px-12 py-8 sm:py-14">
@@ -361,11 +417,15 @@ export default function RankDetail() {
               {ingInfo.aliases?.length > 0 && <span className="h-8 px-3 rounded-full border border-line text-muted inline-flex items-center">{t('ing.aliases')}：{ingInfo.aliases.slice(0, 4).join(' · ')}</span>}
             </div>
           )}
-          {isAdmin && <button onClick={() => setEditing((x) => (x === 'info' ? null : 'info'))} className="mt-5 min-h-10 px-4 rounded-lg border border-primary/60 bg-card hover:bg-white text-[15px]">{editing === 'info' ? t('ra.done') : t('hub.edit')}</button>}
+          <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2">
+            {canEdit && <button onClick={() => setEditing((x) => (x === 'info' ? null : 'info'))} className="min-h-10 px-4 rounded-lg border border-primary/60 bg-card hover:bg-white text-[15px] inline-flex items-center gap-2"><PencilIcon />{editing === 'info' ? (leaf ? t('wiki.close') : t('ra.done')) : leaf ? t('wiki.edit') : t('hub.edit')}</button>}
+            {!user && leaf && <Link to="/login" className="min-h-10 px-4 rounded-lg border border-line bg-card hover:bg-white text-[15px] inline-flex items-center gap-2"><PencilIcon />{t('wiki.login')}</Link>}
+            {leaf && <EditLog nodeId={node.id} tick={tick} onReverted={() => setTick((x) => x + 1)} />}
+          </div>
         </div>
       </div>
 
-      {editing === 'info' && isAdmin && !ing.loading && (
+      {editing === 'info' && canEdit && !ing.loading && (
         <AdminPanel key={node.id + tick} mode="info" path={path} leaf={leaf} node={node} ingredientId={node.ingredient_id} ranking={ranking} onSaved={() => { setTick((x) => x + 1); setEditing(null); window.scrollTo({ top: 0, behavior: 'smooth' }) }} />
       )}
 
