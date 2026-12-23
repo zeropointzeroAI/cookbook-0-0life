@@ -2,15 +2,16 @@ import { forwardRef } from 'react'
 import { useI18n } from '../lib/i18n.jsx'
 import { imgUrl } from '../lib/api.js'
 import { parseLine } from '../lib/ingredients.js'
-import { scaleLine } from '../lib/scale.js'
+import { scaleLine, scaleStep } from '../lib/scale.js'
 import { enFirst } from './IngredientList.jsx'
+import { swapLine, swapStep } from '../lib/allergy.js'
 
 // 打印 / PDF 专用版面（照原版 PDF 的样式）：
 // 品牌、标题「English | 中文」、信息行、居中图片、Ingredients，Method 紧跟其后（尽量一页放下）
 // data-block 标记可以安全分页的块
 const DIFF = { easy: 'Easy', medium: 'Medium', hard: 'Hard' }
 
-const PrintSheet = forwardRef(function PrintSheet({ item, recipe, lines, steps, factor, servings }, ref) {
+const PrintSheet = forwardRef(function PrintSheet({ item, recipe, lines, steps, factor, servings, plan, mine, index, swapById }, ref) {
   const { lang } = useI18n()
   const [title, titleSub] = enFirst(item.title, lang)
   const cat = (item.categories ?? []).find((c) => c.slug !== 'no-sugar')
@@ -21,6 +22,12 @@ const PrintSheet = forwardRef(function PrintSheet({ item, recipe, lines, steps, 
     servings && `serves ${servings}`,
   ].filter(Boolean).join(' · ')
 
+  // 步骤文字：「我的版本」里把食材词换成替换品
+  const fix = (x) => {
+    const clean = x.replace(/​/g, '')
+    const parts = mine && swapById?.size ? swapStep(clean, index, swapById) : [{ text: clean }]
+    return parts.map((p) => (p.swapped ? p.text : scaleStep(p.text, factor).map((z) => z.text).join(''))).join('')
+  }
   return (
     <div ref={ref} className="print-sheet" lang={lang}>
       <div className="ps-page1">
@@ -35,16 +42,24 @@ const PrintSheet = forwardRef(function PrintSheet({ item, recipe, lines, steps, 
           <section className="ps-ings">
             <h2 data-block>Ingredients</h2>
             <ul>
-              {lines.map((l, k) => {
+              {(() => { let row = -1; return lines.map((l, k) => {
                 if (l && typeof l === 'object' && l.group) {
                   const [g1, g2] = enFirst(l.group, lang)
                   return <li key={k} data-block className="ps-group">{g1}{g2 && <span> {g2}</span>}</li>
                 }
                 const r = parseLine(l)
+                row++
+                // 「我的版本」：打印换好的食材
+                const sw = mine && plan?.[row]?.swap ? swapLine(plan[row].swap, r, factor, lang) : null
+                if (sw) {
+                  const [a, b] = enFirst(sw.name, lang)
+                  const amt = [sw.amount, sw.amount && sw.unit].filter(Boolean).join(' ')
+                  return <li key={k} data-block>{amt && `${amt} `}{a}{b && ` / ${b}`}</li>
+                }
                 const [a, b] = enFirst({ en: r.en, zh: r.zh, ko: r.ko }, lang)
                 const amt = [r.amount ? scaleLine(r.amount, factor) : '', r.unit].filter(Boolean).join(' ')
                 return <li key={k} data-block>{amt && `${amt} `}{a}{b && ` / ${b}`}</li>
-              })}
+              }) })()}
             </ul>
           </section>
         )}
@@ -56,7 +71,7 @@ const PrintSheet = forwardRef(function PrintSheet({ item, recipe, lines, steps, 
           <ol>
             {steps.map((s, k) => (
               <li key={k} data-block>
-                <b>{k + 1}.</b> {s[0].replace(/​/g, '')}{s[1] && <> {s[1].replace(/​/g, '')}</>}
+                <b>{k + 1}.</b> {fix(s[0])}{s[1] && <> {fix(s[1])}</>}
               </li>
             ))}
           </ol>

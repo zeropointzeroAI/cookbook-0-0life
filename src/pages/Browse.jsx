@@ -4,6 +4,8 @@ import { useI18n } from '../lib/i18n.jsx'
 import { useAuth } from '../lib/auth.jsx'
 import { useAsync } from '../lib/useAsync.js'
 import { listItems, listCategories, updateItem, deleteItem } from '../lib/api.js'
+import { useAllergy, loadSwaps, loadRecipeIngredients, blockedRecipes } from '../lib/allergy.js'
+import { loadIngredientIndex } from '../lib/ingredients.js'
 import { Masonry } from '../components/Cards.jsx'
 import { PlusIcon } from '../components/Icons.jsx'
 
@@ -53,6 +55,12 @@ export default function Browse({ type }) {
   const active = params.get(key) || ''
   const items = useAsync(() => listItems({ type, limit: 300, drafts: admin }), [type, admin, tick])
   const cats = useAsync(() => listCategories(type), [type])
+  // 过敏筛选：只在菜谱列表、设置了过敏食物时出现；打开后藏掉「含过敏原又没有替换」的菜谱
+  const allergy = useAllergy()
+  const canSafe = type === 'recipe' && allergy.allergies.length > 0
+  const safeOn = canSafe && params.get('safe') === '1'
+  const safeData = useAsync(() => (canSafe ? Promise.all([loadRecipeIngredients(), loadIngredientIndex(), loadSwaps()]) : Promise.resolve(null)), [canSafe])
+  const blocked = safeData.data ? blockedRecipes(safeData.data[0], safeData.data[1], safeData.data[2], allergy.allergies) : new Set()
 
   const all = items.data ?? []
   const used = (cats.data ?? []).filter((c) => all.some((i) => i.categories.some((x) => x.id === c.id)))
@@ -60,7 +68,10 @@ export default function Browse({ type }) {
   const usedTags = [...new Map(all.flatMap((i) => i.tags || []).map((g) => [g.id, g])).values()].sort((a, b) => a.position - b.position)
   const byCat = active === '__draft' ? all.filter((i) => i.status !== 'published')
     : active ? all.filter((i) => i.categories.some((c) => c.slug === active)) : all
-  const shown = tagSlug ? byCat.filter((i) => (i.tags || []).some((g) => g.slug === tagSlug)) : byCat
+  const byTag = tagSlug ? byCat.filter((i) => (i.tags || []).some((g) => g.slug === tagSlug)) : byCat
+  const shown = safeOn ? byTag.filter((i) => !blocked.has(i.id)) : byTag
+  const hiddenN = byTag.filter((i) => blocked.has(i.id)).length
+  const toggleSafe = () => { const n = new URLSearchParams(params); safeOn ? n.delete('safe') : n.set('safe', '1'); setParams(n) }
   const setTag = (slug) => { const n = new URLSearchParams(params); slug && slug !== tagSlug ? n.set('tag', slug) : n.delete('tag'); setParams(n) }
   const drafts = all.filter((i) => i.status !== 'published').length
 
@@ -104,6 +115,16 @@ export default function Browse({ type }) {
             <button key={g.id} type="button" onClick={() => setTag(g.slug)} aria-pressed={tagSlug === g.slug}
               className={`min-h-9 px-3 rounded-full text-[14px] whitespace-nowrap ${tagSlug === g.slug ? 'bg-primary text-white' : 'bg-primary/10 text-primary hover:bg-primary/20'}`}>#{pick(g.name)}</button>
           ))}
+        </div>
+      )}
+      {canSafe && (
+        <div className="mt-3 flex flex-wrap items-center gap-3">
+          <button type="button" onClick={toggleSafe} aria-pressed={safeOn}
+            className={`min-h-10 px-4 rounded-full border text-[14px] inline-flex items-center gap-2 ${safeOn ? 'bg-primary text-white border-primary' : 'border-primary/50 text-primary bg-card hover:bg-primary/5'}`}>
+            <span aria-hidden="true" className={`w-4 h-4 rounded border grid place-items-center text-[11px] ${safeOn ? 'bg-white text-primary border-white' : 'border-primary'}`}>{safeOn ? '✓' : ''}</span>
+            {t('alg.safeOnly')}
+          </button>
+          {safeData.data && <span className="text-[13px] text-muted">{safeOn ? t('alg.hidden').replace('{n}', String(hiddenN)) : t('alg.wouldHide').replace('{n}', String(hiddenN))}</span>}
         </div>
       )}
       <div className="mt-8">

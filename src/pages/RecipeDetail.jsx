@@ -17,6 +17,7 @@ import UserChip from '../components/UserChip.jsx'
 import { youtubeId } from '../lib/video.js'
 import { useAllergy, loadSwaps, planSwaps, swapStep, allergenName } from '../lib/allergy.js'
 import { loadIngredientIndex } from '../lib/ingredients.js'
+import { scaleStep } from '../lib/scale.js'
 
 function Stars({ itemId }) {
   const { t } = useI18n()
@@ -123,7 +124,7 @@ export default function RecipeDetail() {
 
   return (
     <main className="max-w-[1720px] mx-auto px-4 sm:px-8 lg:px-12 xl:px-24 py-8 sm:py-14 recipe-page">
-      <PrintSheet ref={sheetRef} item={it} recipe={r} lines={lines} steps={steps} factor={factor} servings={servings || r?.servings} />
+      <PrintSheet ref={sheetRef} item={it} recipe={r} lines={lines} steps={steps} factor={factor} servings={servings || r?.servings} plan={plan} mine={mine} index={idx.data} swapById={swapById} />
       <div className="grid lg:grid-cols-[minmax(0,1fr)_minmax(0,440px)] xl:grid-cols-[minmax(0,1fr)_minmax(0,520px)] 2xl:grid-cols-[minmax(0,1fr)_minmax(0,620px)] lg:grid-rows-[auto_1fr] gap-x-10 lg:gap-x-12 2xl:gap-x-16 gap-y-10 lg:gap-y-0 items-start">
         {/* 左：图、标题、做法 */}
         <article className="min-w-0 lg:col-start-1 lg:row-start-1">
@@ -210,11 +211,16 @@ export default function RecipeDetail() {
                 <li key={k} className="grid grid-cols-[2.5rem_minmax(0,1fr)] gap-2">
                   <span className="font-serif text-[34px] leading-none text-primary">{k + 1}</span>
                   <div className="min-w-0">
-                    <p className="text-[19px] sm:text-[21px] leading-relaxed whitespace-pre-line">{mine && swapById.size
-                      ? s.filter(Boolean).map((x, j) => <span key={j}>{j > 0 && ' | '}{swapStep(x.replace(/\u200b/g, ''), idx.data, swapById).map((p, q) => p.swapped
+                    <p className="text-[19px] sm:text-[21px] leading-relaxed whitespace-pre-line">{s.filter(Boolean).map((x, j) => {
+                      // 先换过敏食材（我的版本），再按人数换算步骤里的份量
+                      const clean = x.replace(/\u200b/g, '')
+                      const parts = mine && swapById.size ? swapStep(clean, idx.data, swapById) : [{ text: clean }]
+                      return <span key={j}>{j > 0 && ' | '}{parts.map((p, q) => p.swapped
                         ? <mark key={q} title={p.was} className="bg-transparent text-primary border-b border-dashed border-primary">{p.text}</mark>
-                        : <span key={q}>{p.text}</span>)}</span>)
-                      : s.filter(Boolean).join(' | ').replace(/\u200b/g, '')}</p>
+                        : scaleStep(p.text, factor).map((z, w) => z.scaled
+                          ? <span key={`${q}-${w}`} className="text-primary font-medium">{z.text}</span>
+                          : <span key={`${q}-${w}`}>{z.text}</span>))}</span>
+                    })}</p>
                     {rawSteps[k]?.images?.length > 0 && (
                       <div className="mt-4 grid grid-cols-2 sm:grid-cols-3 gap-3 max-w-3xl">
                         {rawSteps[k].images.map((u) => <img key={u} src={imgUrl(u)} alt="" loading="lazy" className="w-full aspect-[4/3] object-cover rounded-xl border border-line" />)}
