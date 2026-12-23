@@ -305,3 +305,10 @@ export async function getNodeSlugForIngredient(id) {
   const rows = await run(supabase.from('ranking_nodes').select('slug').eq('ingredient_id', id).limit(1))
   return rows[0]?.slug ?? null
 }
+
+// 图片框里贴进 Coupang「블로그용 태그」或任何带 <img src="…"> 的代码时，自动取出图片网址
+export function imgFromPaste(v) {
+  const s = String(v || '').trim()
+  const m = s.match(/<img[^>]+src=["']([^"']+)["']/i)
+  return (m ? m[1] : s).replace(/^\/\//, 'https://')
+}

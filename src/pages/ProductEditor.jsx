@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase.js'
 import { useAuth } from '../lib/auth.jsx'
 import { useI18n, LANGS } from '../lib/i18n.jsx'
-import { getItem, listCategories, uploadImage, imgUrl } from '../lib/api.js'
+import { getItem, listCategories, uploadImage, imgUrl, imgFromPaste } from '../lib/api.js'
 import { platformOf } from '../lib/ingredients.js'
 import { TrashIcon, PlusIcon } from '../components/Icons.jsx'
 
@@ -128,7 +128,7 @@ export default function ProductEditor() {
               <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => { onCover(e.target.files?.[0]); e.target.value = '' }} />
             </div>
           </div>
-          <input className="input text-sm" type="url" value={cover.startsWith('http') ? cover : ''} placeholder={t('pe.imageUrl')} onChange={(e) => setCover(e.target.value.trim())} />
+          <input className="input text-sm" value={cover.startsWith('http') ? cover : ''} placeholder={t('pe.imageUrl')} onChange={(e) => setCover(imgFromPaste(e.target.value))} />
         </div>
 
         <div className="grid sm:grid-cols-2 gap-4">

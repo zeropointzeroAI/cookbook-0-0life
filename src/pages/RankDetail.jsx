@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { useI18n, LANGS } from '../lib/i18n.jsx'
 import { useAuth } from '../lib/auth.jsx'
 import { useAsync } from '../lib/useAsync.js'
-import { getRankNode, getIngredient, getRecipesUsingNames, listItems, updateRankNode, saveIngredientRanking, uploadImage, imgUrl } from '../lib/api.js'
+import { getRankNode, getIngredient, getRecipesUsingNames, listItems, updateRankNode, saveIngredientRanking, uploadImage, imgUrl, imgFromPaste } from '../lib/api.js'
 import { RichBlurb, BlurbField } from '../components/RichBlurb.jsx'
 import { AI_SITES, blurbPrompt, productPrompt, extractJson } from '../lib/prompts.js'
 import { supabase } from '../lib/supabase.js'
@@ -265,7 +265,7 @@ function AdminPanel({ node, ingredientId, ranking, onSaved, mode = 'info', path 
                     <input className={field} value={np.price} onChange={(e) => setNp({ ...np, price: e.target.value })} placeholder="价格（₩）" inputMode="numeric" />
                     <div className="flex gap-2 items-center">
                       {np.image.trim() && <img src={imgUrl(np.image.trim())} alt="" className="w-11 h-11 rounded-lg object-cover border border-line shrink-0" />}
-                      <input className={field} value={np.image} onChange={(e) => setNp({ ...np, image: e.target.value })} placeholder="产品图片网址" />
+                      <input className={field} value={np.image} onChange={(e) => setNp({ ...np, image: imgFromPaste(e.target.value) })} placeholder="产品图片网址（也可以直接贴 Coupang 블로그용 태그）" />
                     </div>
                   </div>
                   {LANGS.map(({ code: l, label }) => <textarea key={'s' + l} rows={2} className={`${field} resize-y`} value={np.summary?.[l] || ''} onChange={(e) => setNp((x) => ({ ...x, summary: { ...(x.summary || {}), [l]: e.target.value } }))} placeholder={`简介 · ${label}`} />)}
