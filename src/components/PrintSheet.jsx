@@ -72,19 +72,10 @@ export default PrintSheet
 export const MM = 96 / 25.4
 const PAGE_H = 277 * MM
 
-// 尽量一页放下：太长就把版面放宽、再整体缩小（最小 80%），还放不下就自然排到第 2 页。
-// 返回缩放比例 s；此时版面宽度是 190/s mm，缩小 s 倍后正好 190mm 宽。
+// 不缩小字号：保持参考 PDF 的大小（正文 11pt），放不下就自然排到下一页
 export function fitSheet(el) {
-  let s = 1
-  for (let i = 0; i < 3; i++) {
-    el.style.width = `${190 / s}mm`
-    const h = el.scrollHeight * s
-    const max = PAGE_H * 0.97
-    if (h <= max) break
-    s = Math.max(0.8, s * (max / h))
-    if (s === 0.8) { el.style.width = `${190 / s}mm`; break }
-  }
-  return s
+  el.style.width = '190mm'
+  return 1
 }
 
 export function resetSheet(el) {

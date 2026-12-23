@@ -472,7 +472,7 @@ export default function RecipeEditor() {
             <li key={x.k} className="mt-3 first:mt-0 flex items-center gap-2 border-b-2 border-ink pb-2">
               <span className="text-[13px] text-muted shrink-0">{t('editor.group')}</span>
               <input className="input flex-1 font-serif text-xl !bg-transparent" value={x.name[lang]} onChange={(e) => setIng(x.k, { name: { ...x.name, [lang]: e.target.value } })}
-                placeholder={`${ph('用料', 'Ingredients', '재료')} · ${langName(lang)}`} aria-label={t('editor.group')} />
+                placeholder={`${ph('食材', 'Ingredients', '재료')} · ${langName(lang)}`} aria-label={t('editor.group')} />
               <button type="button" className="w-9 h-9 grid place-items-center text-muted" aria-label="Up" onClick={() => setIngs(move(ings, i, -1))}><ArrowUpIcon width={16} /></button>
               <button type="button" className="w-9 h-9 grid place-items-center text-muted" aria-label="Down" onClick={() => setIngs(move(ings, i, 1))}><ArrowDownIcon width={16} /></button>
               <button type="button" className="w-9 h-9 grid place-items-center text-muted hover:text-primary" aria-label="Delete" onClick={() => setIngs(ings.filter((y) => y.k !== x.k))}><TrashIcon width={16} /></button>
@@ -538,13 +538,13 @@ export default function RecipeEditor() {
       </section>
 
       {/* 底部操作栏 */}
-      <div className="fixed bottom-0 inset-x-0 z-30 bg-card/95 backdrop-blur border-t border-line px-4 py-3 pb-[max(12px,env(safe-area-inset-bottom))]">
+      <div className="fixed bottom-0 inset-x-0 z-40 bg-card border-t border-line shadow-[0_-8px_24px_rgba(32,25,20,.08)] px-4 py-3 pb-[max(12px,env(safe-area-inset-bottom))]">
         <div className="max-w-4xl mx-auto flex flex-wrap items-center gap-2">
           {msg && <p className={`text-sm w-full sm:w-auto sm:flex-1 ${msg.type === 'error' ? 'text-primary' : 'text-muted'}`} role="status">{msg.text}</p>}
           {!msg && <p className="hidden sm:block flex-1 text-sm text-muted">{status === 'published' ? t('editor.isPublished') : t('editor.isDraft')}</p>}
-          {editing && <button type="button" className="min-h-10 px-3 text-sm text-muted underline" disabled={!!busy} onClick={remove}>{t('editor.delete')}</button>}
-          <button type="button" className="btn-outline min-h-11 ml-auto" disabled={!!busy} onClick={() => save('draft')}>{t('editor.saveDraft')}</button>
-          <button type="button" className="btn-primary min-h-11" disabled={!!busy} onClick={() => save('published')}>{busy === 'save' ? t('common.loading') : t('editor.publish')}</button>
+          {editing && <button type="button" className="min-h-10 px-3 text-sm text-muted underline order-last sm:order-none w-full sm:w-auto" disabled={!!busy} onClick={remove}>{t('editor.delete')}</button>}
+          <button type="button" className="btn-outline min-h-12 flex-1 sm:flex-none sm:min-h-11 sm:ml-auto" disabled={!!busy} onClick={() => save('draft')}>{t('editor.saveDraft')}</button>
+          <button type="button" className="btn-primary min-h-12 flex-[2] sm:flex-none sm:min-h-11 sm:px-8 text-base font-semibold" disabled={!!busy} onClick={() => save('published')}>{busy === 'save' ? t('common.loading') : t('editor.publish')}</button>
         </div>
       </div>
     </main>

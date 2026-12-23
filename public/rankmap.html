@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Rankings · 0.0_Cook</title>
+<title>食材库 · 0.0_Cook</title>
 <style>
   :root {
     --bg: #FAF7F1; --card: #FFFDFA; --ink: #201914; --muted: #6C6158; --line: #E8E1D6; --primary: #CA4B20;
@@ -19,9 +19,14 @@
   .sub { color: var(--muted); font-size: 14px; margin-top: 6px; }
   .crumb { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
   .crumb[hidden] { display: none; }
-  .crumb button { border: 1px solid var(--line); background: var(--card); font: inherit; font-size: 14px; font-weight: 600; height: 36px; padding: 0 14px; border-radius: 999px; cursor: pointer; color: var(--ink); }
+  .crumb button { white-space: nowrap; flex: none; border: 1px solid var(--line); background: var(--card); font: inherit; font-size: 14px; font-weight: 600; height: 36px; padding: 0 14px; border-radius: 999px; cursor: pointer; color: var(--ink); }
   .crumb button:hover { border-color: var(--ink); }
   .crumb span { font-size: 15px; font-weight: 600; }
+  .eyebrow[hidden], .pagesub[hidden] { display: none; }
+  .pagesub { font-style: italic; color: var(--muted); font-size: clamp(14px, 1.6vw, 17px); margin-top: 8px; }
+  header.titled > div:first-child { width: 100%; }
+  header.titled .crumb { margin-top: 16px; }
+  header.titled .crumb .search { flex: 1; width: auto; max-width: 560px; margin-left: 0; height: 40px; box-shadow: none; }
   .domain .label b { font-size: 20px; }
   .domain .label span { font-size: 13px; }
   .domain.soon .bubble { border-style: dashed; }
@@ -159,7 +164,9 @@
 <body>
 <header>
   <div>
+    <p class="eyebrow" id="eyebrow" hidden></p>
     <h1 class="serif" id="pageTitle">Rankings | 排行榜</h1>
+    <p class="pagesub serif" id="pageSub" hidden></p>
     <nav class="crumb" id="crumb" hidden><button id="back" aria-label="返回">← 返回</button></nav>
   </div>
   <div class="viewsRow"><span class="views" id="views" hidden><button data-v="bubbles" class="on" aria-label="泡泡视图" title="泡泡 Bubbles"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="9" r="5"/><circle cx="17" cy="7" r="3"/><circle cx="15.5" cy="17" r="4"/></svg></button><button data-v="list" aria-label="清单视图" title="清单 List"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1" fill="currentColor"/><circle cx="4.5" cy="12" r="1" fill="currentColor"/><circle cx="4.5" cy="18" r="1" fill="currentColor"/></svg></button></span></div>
@@ -702,9 +709,9 @@ const LANG = ['zh', 'en', 'ko'].includes(QS.get('lang')) ? QS.get('lang') : 'zh'
 const SB = { url: QS.get('sb'), key: QS.get('k') }
 const EMBED = window.parent !== window
 const TXT = {
-  zh: { title: 'Rankings | 排行榜', back: '← 返回', hint: '点击圆圈展开 · 按住圆圈可以拖动 · 拖动空白处转动视角', close: '关闭', go: '查看详情 →', ph: '搜索，如 绿豆 / cheese / 砧板', phm: '搜索，如 绿豆 / cheese', more: '更多', moreAll: '全部', none: '还没有商品排行，敬请期待', loading: '加载中…', foodSub: 'what to buy when you want meals to feel effortless · 0糖 0加工 0难度', toolsSub: 'the tools that make cooking easy · 让做饭更轻松的用品' },
-  en: { title: 'Rankings', back: '← Back', hint: 'Tap a circle to open · hold to drag · drag the background to turn', close: 'Close', go: 'Details →', ph: 'Search, e.g. mung beans / cheese', phm: 'Search, e.g. cheese', more: 'More', moreAll: 'All', none: 'No product ranking yet — coming soon', loading: 'Loading…', foodSub: 'what to buy when you want meals to feel effortless', toolsSub: 'the tools that make cooking easy' },
-  ko: { title: 'Rankings | 랭킹', back: '← 뒤로', hint: '원을 눌러 열기 · 길게 눌러 끌기 · 빈 곳을 끌어 회전', close: '닫기', go: '자세히 →', ph: '검색, 예: 녹두 / cheese', phm: '검색, 예: cheese', more: '더보기', moreAll: '전체', none: '아직 상품 랭킹이 없어요', loading: '불러오는 중…', foodSub: 'what to buy when you want meals to feel effortless · 설탕 0 · 가공 0 · 난이도 0', toolsSub: 'the tools that make cooking easy' },
+  zh: { foodT: ['Ingredients', '食材库', '每一种食材，都是真实、天然、零添加的起点'], toolsT: ['Kitchen', '厨具', '让做饭更轻松的用品'], title: 'Rankings | 排行榜', back: '← 返回', hint: '点击圆圈展开 · 按住圆圈可以拖动 · 拖动空白处转动视角', close: '关闭', go: '查看详情 →', ph: '搜索，如 绿豆 / cheese / 砧板', phm: '搜索，如 绿豆 / cheese', more: '更多', moreAll: '全部', none: '还没有商品排行，敬请期待', loading: '加载中…', foodSub: 'what to buy when you want meals to feel effortless · 0糖 0加工 0难度', toolsSub: 'the tools that make cooking easy · 让做饭更轻松的用品' },
+  en: { foodT: ['Ingredients', '食材库', 'Every ingredient starts real, natural and free of additives'], toolsT: ['Kitchen', '厨具', 'The tools that make cooking easy'], title: 'Rankings', back: '← Back', hint: 'Tap a circle to open · hold to drag · drag the background to turn', close: 'Close', go: 'Details →', ph: 'Search, e.g. mung beans / cheese', phm: 'Search, e.g. cheese', more: 'More', moreAll: 'All', none: 'No product ranking yet — coming soon', loading: 'Loading…', foodSub: 'what to buy when you want meals to feel effortless', toolsSub: 'the tools that make cooking easy' },
+  ko: { foodT: ['Ingredients', '食材库', '모든 재료는 진짜, 자연 그대로, 무첨가에서 시작해요'], toolsT: ['Kitchen', '厨具', '요리를 더 쉽게 만드는 도구'], title: 'Rankings | 랭킹', back: '← 뒤로', hint: '원을 눌러 열기 · 길게 눌러 끌기 · 빈 곳을 끌어 회전', close: '닫기', go: '자세히 →', ph: '검색, 예: 녹두 / cheese', phm: '검색, 예: cheese', more: '더보기', moreAll: '전체', none: '아직 상품 랭킹이 없어요', loading: '불러오는 중…', foodSub: 'what to buy when you want meals to feel effortless · 설탕 0 · 가공 0 · 난이도 0', toolsSub: 'the tools that make cooking easy' },
 }[LANG]
 const both = (en, zh) => [en, zh].filter(Boolean).join(' | ')
 const listName = (en, zh) => (en ? `${en.toLowerCase()} / ${zh}` : zh)
@@ -909,6 +916,7 @@ function build(m, origin) {
   const d = DOMAINS.find(x => x.id === m)
   document.getElementById('crumb').hidden = m === 'top' && innerWidth >= 760 && !EMBED
   document.getElementById('back').style.visibility = m === 'top' && !EMBED ? 'hidden' : ''
+  try { placeSearch() } catch (e) {}
 }
 // 记下每个泡泡（圆 + 文字）占多大地方，用来防止互相重叠
 function measure() {
@@ -1376,10 +1384,19 @@ document.getElementById('q').addEventListener('input', e => {
 })
 // 手机：搜索框缩短 20%，和「返回」排在同一行
 const searchEl = document.querySelector('header .search'), crumbEl = document.getElementById('crumb')
+function setTitle() {
+  const T = mode === 'food' ? TXT.foodT : mode === 'tools' ? TXT.toolsT : null
+  const hd = document.querySelector('header'), eb = document.getElementById('eyebrow'), sb = document.getElementById('pageSub')
+  hd.classList.toggle('titled', !!T)
+  eb.hidden = sb.hidden = !T
+  if (T) { eb.textContent = T[0]; document.getElementById('pageTitle').textContent = T[1]; sb.textContent = T[2] }
+  else document.getElementById('pageTitle').textContent = TXT.title
+}
 function placeSearch() {
-  const mobile = innerWidth < 760
-  if (mobile && searchEl.parentNode !== crumbEl) crumbEl.appendChild(searchEl)
-  if (!mobile && searchEl.parentNode === crumbEl) document.querySelector('header').insertBefore(searchEl, document.querySelector('.viewsRow').nextSibling)
+  const mobile = innerWidth < 760, inCrumb = mobile || mode !== 'top'
+  setTitle()
+  if (inCrumb && searchEl.parentNode !== crumbEl) crumbEl.appendChild(searchEl)
+  if (!inCrumb && searchEl.parentNode === crumbEl) document.querySelector('header').insertBefore(searchEl, document.querySelector('.viewsRow').nextSibling)
   crumbEl.hidden = mode === 'top' && !mobile && !EMBED
   document.getElementById('q').placeholder = mobile ? TXT.phm : TXT.ph
 }

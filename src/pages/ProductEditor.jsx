@@ -188,11 +188,11 @@ export default function ProductEditor() {
 
       {msg && <p className={`mt-4 text-sm ${msg.type === 'error' ? 'text-primary' : 'text-muted'}`}>{msg.text}</p>}
 
-      <div className="fixed bottom-0 inset-x-0 z-30 bg-bg/95 backdrop-blur border-t border-line">
+      <div className="fixed bottom-0 inset-x-0 z-40 bg-card border-t border-line shadow-[0_-8px_24px_rgba(32,25,20,.08)] pb-[env(safe-area-inset-bottom)]">
         <div className="max-w-3xl mx-auto px-4 sm:px-8 py-3 flex items-center gap-3">
           <button type="button" className={`min-h-11 px-4 rounded-lg text-sm ${confirmDel ? 'bg-red-600 text-white' : 'border border-line bg-card'}`}
             disabled={!!busy} onClick={remove} onBlur={() => setConfirmDel(false)}>{confirmDel ? t('pe.confirmDelete') : t('pe.delete')}</button>
-          <button type="button" className="btn-primary min-h-11 px-8 ml-auto" disabled={!!busy} onClick={save}>{busy === 'save' ? t('common.loading') : t('pm.save')}</button>
+          <button type="button" className="btn-primary min-h-12 sm:min-h-11 px-8 ml-auto flex-1 sm:flex-none text-base font-semibold" disabled={!!busy} onClick={save}>{busy === 'save' ? t('common.loading') : t('pm.save')}</button>
         </div>
       </div>
     </main>
