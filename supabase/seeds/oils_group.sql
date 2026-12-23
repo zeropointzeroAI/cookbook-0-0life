@@ -41,11 +41,17 @@ where name_key in ('water', '물', 'main ingredients', 'sheets', '葱姜与香�
 
 update ingredients o set merged_into = t.id
 from (values ('瓣 大蒜', 'garlic'), ('胡椒粉 适量', 'black pepper'), ('ground cumin  孜然粉', 'cumin'), ('ground cumin 孜然粉', 'cumin'),
-             ('smoked paprika', 'paprika'), ('dried chili or bird''s eye chili', 'chili peppers'), ('달걀흰자', 'eggs'),
-             ('mild cheddar or mozzarella', 'cheddar cheese'), ('peanut butter or almond butter', 'peanut butter'))
+             ('smoked paprika', 'paprika'), ('dried chili or bird''s eye chili', 'chili peppers'), ('달걀흰자', 'eggs'))
      m(old_key, new_key)
 join ingredients t on t.name_key = m.new_key and t.merged_into is null
 where o.name_key = m.old_key and o.id <> t.id and o.merged_into is null;
+
+-- 「A 或 B」这种写在一起的不是一个食材：删掉，菜谱里会分别认出 A 和 B，各自链接到自己的食材页
+delete from ingredients i
+where (i.name_key ~* '\s(or|and|&)\s' or i.name_key ~ '或')
+  and not exists (select 1 from ranking_nodes n where n.ingredient_id = i.id)
+  and not exists (select 1 from ingredient_products p where p.ingredient_id = i.id)
+  and not exists (select 1 from ingredients x where x.merged_into = i.id);
 
 commit;
 
