@@ -3,6 +3,9 @@
 const VULGAR = { '½': 0.5, '¼': 0.25, '¾': 0.75, '⅓': 1 / 3, '⅔': 2 / 3 }
 const LEAD = /^([\s​]*)(\d+\s+\d+\/\d+|\d+\/\d+|\d+(?:\.\d+)?|[½¼¾⅓⅔])/
 
+export function parseAmount(s) {
+  return parse(String(s ?? ""))
+}
 function parse(s) {
   s = s.trim()
   if (VULGAR[s] != null) return VULGAR[s]
