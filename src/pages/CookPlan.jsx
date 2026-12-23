@@ -103,6 +103,23 @@ function RangePicker({ from, to, onApply, onClose }) {
 const slotOf = (r) => { const tag = (r.tags || []).find((x) => x.kind === 'meal'); return tag ? (SLOTS.includes(tag.slug) ? tag.slug : tag.slug === 'drink' ? 'snack' : 'main') : 'main' }
 const TINT = { breakfast: '#F2EADF', main: '#F3DFD6', snack: '#E4EADB' }
 
+// 菜谱纸卡（和「菜谱夹」同一款）：0.0LIFE 标、照片、菜名、编号和用时
+function PaperCard({ r, no, small = false }) {
+  const { pick } = useI18n()
+  return (
+    <span className="paper-card" style={small ? { width: 'var(--mini, 76px)' } : undefined}>
+      <span className="paper">
+        <span className="frame">
+          <span className="mark">0.0LIFE</span>
+          {r.cover_url ? <img src={imgUrl(r.cover_url)} alt="" draggable={false} /> : <span className="noimg" />}
+          <span className="zh">{pick(r.title)}</span>
+          <span className="ft">{no != null && <span>No. {String(no).padStart(2, '0')}</span>}{r.recipe?.minutes ? <span>{r.recipe.minutes} min</span> : null}</span>
+        </span>
+      </span>
+    </span>
+  )
+}
+
 // —— 左边：菜谱卡片（可拖到右边的日子里，或点「+」加到选中的那一天）——
 function RecipeGrid({ onAdd, activeLabel }) {
   const { t, pick } = useI18n()
@@ -125,17 +142,13 @@ function RecipeGrid({ onAdd, activeLabel }) {
         {[['mine', t('plan.mine')], ['saved', t('plan.saved')], ['all', t('plan.all')]].map(([k, label]) => <button key={k} onClick={() => setTab(k)} className={pill(tab === k)}>{label}</button>)}
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('plan.search')} className="ml-auto h-10 w-full sm:w-56 rounded-full border border-line bg-white px-4 text-[15px]" />
       </div>
-      <div className="mt-6 grid grid-cols-2 md:grid-cols-3 gap-x-5 gap-y-6">
-        {list.map((r) => (
+      <div className="mt-6 grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-x-6 gap-y-7">
+        {list.map((r, i) => (
           <div key={r.id} draggable onDragStart={(e) => { e.dataTransfer.setData('text/plain', JSON.stringify({ id: r.id, servings: r.recipe?.servings, slot: slotOf(r) })); e.dataTransfer.effectAllowed = 'copy' }}
-            className="flex flex-col gap-2.5 cursor-grab active:cursor-grabbing">
-            <div className="relative aspect-[4/3] rounded-xl overflow-hidden" style={{ background: TINT[slotOf(r)] }}>
-              {r.cover_url && <img src={imgUrl(r.cover_url)} alt="" draggable={false} className="w-full h-full object-cover" />}
-              <button onClick={() => onAdd(r)} aria-label={`${t('plan.addTo')} · ${activeLabel}`} title={`${t('plan.addTo')} · ${activeLabel}`}
-                className="absolute right-2.5 bottom-2.5 w-9 h-9 rounded-full bg-white text-ink text-[20px] leading-none shadow-[0_1px_4px_rgba(32,25,20,.12)] hover:bg-primary hover:text-white">+</button>
-            </div>
-            <span className="text-[12px] text-primary tracking-[0.06em]">{t('plan.' + slotOf(r))}</span>
-            <Link to={`/recipes/${r.id}`} className="font-serif text-[19px] leading-snug -mt-1.5 hover:text-primary line-clamp-2">{pick(r.title)}</Link>
+            className="group relative cursor-grab active:cursor-grabbing">
+            <Link to={`/recipes/${r.id}`} draggable={false} aria-label={pick(r.title)}><PaperCard r={r} no={i + 1} /></Link>
+            <button onClick={() => onAdd(r)} aria-label={`${t('plan.addTo')} · ${activeLabel}`} data-tip={`${t('plan.addTo')} · ${activeLabel}`}
+              className="icon-btn !absolute right-1 -top-3 !w-9 !h-9 bg-white text-[20px] leading-none shadow-[0_1px_4px_rgba(32,25,20,.18)] sm:opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity">+</button>
           </div>
         ))}
       </div>
@@ -302,17 +315,20 @@ export function CookPlanBody({ compact = false }) {
                     <div className={`font-serif text-[24px] leading-tight ${d === today ? 'underline underline-offset-4 decoration-2 decoration-primary' : ''}`}>{dt.getDate()}</div>
                   </button>
                   <div className="flex-1 min-w-0 flex flex-col gap-1.5 justify-center">
-                    {list.map((e) => (
-                      <div key={e.id} draggable onDragStart={(ev) => ev.dataTransfer.setData('text/plain', JSON.stringify({ entry: e.id }))}
-                        className="group flex items-center gap-2 h-[34px] px-3 rounded-lg text-[14px]" style={{ background: TINT[e.slot] }}>
-                        <button onClick={() => cycleSlot(e)} title={t('plan.changeSlot')} className="text-[12px] text-muted w-8 shrink-0 text-left hover:text-ink">{t('plan.' + e.slot)}</button>
-                        <Link to={`/recipes/${e.item.id}`} className="flex-1 min-w-0 truncate hover:text-primary">{pick(e.item.title)}</Link>
-                        <button onClick={() => remove(e)} aria-label={t('plan.remove')} className="w-6 h-6 rounded-full text-muted hover:text-primary opacity-60 group-hover:opacity-100 no-print">×</button>
+                    {list.length > 0 && (
+                      <div className="flex flex-wrap gap-2.5">
+                        {list.map((e) => (
+                          <div key={e.id} draggable onDragStart={(ev) => ev.dataTransfer.setData('text/plain', JSON.stringify({ entry: e.id }))} className="group relative w-[76px] cursor-grab">
+                            <Link to={`/recipes/${e.item.id}`} draggable={false} title={pick(e.item.title)}><PaperCard r={e.item} small /></Link>
+                            <button onClick={() => remove(e)} aria-label={t('plan.remove')} className="absolute -top-2 -right-2 w-6 h-6 rounded-full bg-ink text-white text-[14px] leading-none grid place-items-center opacity-0 group-hover:opacity-100 focus-visible:opacity-100 no-print">×</button>
+                            <button onClick={() => cycleSlot(e)} title={t('plan.changeSlot')} className="mt-1 w-full text-[11px] text-muted hover:text-primary">{t('plan.' + e.slot)}</button>
+                          </div>
+                        ))}
                       </div>
-                    ))}
-                    <button onClick={() => setActive(d)} className={`h-[30px] rounded-lg border border-dashed text-[13px] no-print ${isActive ? 'border-primary text-primary' : 'border-[#D9CDBE] text-muted'}`}>
+                    )}
+                    {(!list.length || isActive) && <button onClick={() => setActive(d)} className={`h-[30px] rounded-lg border border-dashed text-[13px] no-print ${isActive ? 'border-primary text-primary' : 'border-[#D9CDBE] text-muted'}`}>
                       {isActive ? t('plan.dropActive') : t('plan.drop')}
-                    </button>
+                    </button>}
                   </div>
                 </li>
               )
