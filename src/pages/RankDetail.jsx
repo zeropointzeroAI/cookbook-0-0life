@@ -134,8 +134,10 @@ function AdminPanel({ node, ingredientId, ranking, onSaved, mode = 'info', path 
         affiliate_url: url || null, platform: url ? platformOf(url) : null, specs: np.pack?.trim() ? { package: np.pack.trim() } : {},
       })
       if (e2) throw e2
-      setList((a) => [...a, item]); setAll((a) => [...a, item]); setNp(null); setQ('')
-      setMsg('已新建并加入排行，点「保存」生效')
+      const next = [...list, item]
+      if (ingredientId) await saveIngredientRanking(ingredientId, next.map((p) => p.id))
+      setList(next); setAll((a) => [...a, item]); setNp(null); setQ('')
+      setMsg('已新建并加入排行 ✓'); onSaved()
     } catch (e) { setMsg(e.message) } finally { setBusy(false) }
   }
   const [paste, setPaste] = useState('')
