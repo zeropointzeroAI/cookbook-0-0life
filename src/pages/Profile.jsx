@@ -10,6 +10,7 @@ import Avatar from '../components/Avatar.jsx'
 import Flag from '../components/Flag.jsx'
 import ShareButton from '../components/ShareButton.jsx'
 import { PencilIcon } from '../components/Icons.jsx'
+import { CookPlanBody } from './CookPlan.jsx'
 
 const HOT = 100 // 超过 100 人收藏 = 人气菜谱（Hot）
 
@@ -92,7 +93,7 @@ export default function Profile() {
 
       <div className="mt-10 text-left">
         {tab === 'plan' ? (
-          <p className="card p-6 text-center"><Link to="/shelf" className="text-primary hover:underline">{t('pf.planSoon')}</Link></p>
+          <CookPlanBody compact />
         ) : list.loading ? <p className="text-muted text-center">{t('common.loading')}</p>
           : list.data?.length ? (
             <>

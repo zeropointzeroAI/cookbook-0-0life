@@ -12,6 +12,7 @@ import { Byline, CategoryLabel, Meta, Price, Rating } from '../components/Cards.
 import { PrinterIcon, DownloadIcon, PencilIcon, BookmarkIcon, StarIcon, MinusIcon, PlusIcon } from '../components/Icons.jsx'
 import { StepSegment } from '../components/StepMedia.jsx'
 import ShareButton from '../components/ShareButton.jsx'
+import { AddToPlan } from './CookPlan.jsx'
 import UserChip from '../components/UserChip.jsx'
 import { youtubeId } from '../lib/video.js'
 
@@ -133,6 +134,7 @@ export default function RecipeDetail() {
               {isMine
                 ? <Link className="btn-outline" to={`/recipes/${it.id}/edit`}><PencilIcon /> {t('recipe.edit')}</Link>
                 : <BookmarkButton itemId={it.id} />}
+              <AddToPlan item={it} />
               <ShareButton url={shareUrl} title={pick(it.title)} text={pick(it.summary)} />
             </div>
           </div>

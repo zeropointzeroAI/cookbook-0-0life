@@ -77,7 +77,7 @@ function AccountMenu() {
 
 export default function Header() {
   const { t } = useI18n()
-  const { isAdmin } = useAuth()
+  const { isAdmin, user } = useAuth()
   const [drawer, setDrawer] = useState(false)
   const loc = useLocation()
   useEffect(() => setDrawer(false), [loc.pathname])
@@ -88,6 +88,7 @@ export default function Header() {
     { to: '/library', label: t('nav.library') },
     { to: '/products', label: t('nav.products') },
     { to: '/shelf', label: t('nav.shelf') },
+    ...(user ? [{ to: '/plan', label: t('plan.nav') }] : []),
     ...(isAdmin ? [{ to: '/admin', label: t('nav.admin') }] : []),
   ]
   return (

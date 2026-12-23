@@ -59,6 +59,10 @@ body { margin: 0; font-family: var(--font-sans); -webkit-font-smoothing: antiali
   main.recipe-page { padding: 0 !important; margin: 0 !important; max-width: none !important; }
   .print-sheet { position: static !important; left: auto !important; }
   a { text-decoration: none !important; color: inherit !important; }
+  .no-print { display: none !important; }
+  .plan-page .plan-day { break-inside: avoid; box-shadow: none !important; }
+  .plan-page .plan-shopping { break-before: page; }
+  main:has(.plan-page) { padding: 10mm !important; max-width: none !important; }
 }
 
 /* 我的菜谱夹 */
