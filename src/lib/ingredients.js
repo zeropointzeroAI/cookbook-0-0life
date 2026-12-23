@@ -23,26 +23,43 @@ export function parseLine(raw) {
 // —— 2. 食材库（175 种左右，一次取完放内存）——
 let cache = null
 const COLS = 'id, name_key, name, description, image_url, merged_into'
+// 水、冰这类不是食材，不加链接
+const NOT_FOOD_KEY = /^(水|清水|温水|冷水|热水|开水|冰水|冰块|冰|凉水|淘米水|water|warm water|cold water|hot water|boiling water|ice|ice water|ice cubes|물|찬물|따뜻한 물|뜨거운 물|얼음|얼음물)$/i
+const WATERY = /清水|温水|开水|热水|冷水|凉水|\bwater\b/i
+const REAL_WATERY = /coconut water|water spinach|watermelon|rose water|sparkling water|椰子水|空心菜/i
+const isNotFood = (i) => [i.name_key, ...Object.values(i.name ?? {})].some((x) => x && (NOT_FOOD_KEY.test(String(x).trim()) || (WATERY.test(x) && !REAL_WATERY.test(x))))
+// 这些词整段不加链接（例如「淘米水」里的「米」不是大米）
+const STOP_PHRASES = ['淘米水', '洗米水', 'rice-rinsing water', 'rice rinsing water', 'rice water', '쌀뜨물']
+
 export function loadIngredientIndex() {
   if (!supabase) return Promise.resolve({ list: [], byId: new Map() })
   if (!cache) {
     // 先带上别名 / 过敏原（0011 之后才有）；还没跑 0011 时退回旧字段
     cache = supabase.from('ingredients').select(`${COLS}, aliases, allergens`)
       .then((r) => (r.error ? supabase.from('ingredients').select(COLS) : r))
-      .then(({ data, error }) => {
+      // 食材库节点的三语名也算进来（有的食材在食材表里只有英文 / 韩文名，例如 carrot 没有「胡萝卜」）
+      .then(async (r) => {
+        const n = await supabase.from('ranking_nodes').select('name, ingredient_id').not('ingredient_id', 'is', null)
+        return { ...r, nodes: n.error ? [] : n.data }
+      })
+      .then(({ data, error, nodes }) => {
         if (error) throw error
         const byId = new Map(data.map((i) => [i.id, i]))
+        const extra = new Map()
+        for (const nd of nodes ?? []) if (byId.has(nd.ingredient_id)) extra.set(nd.ingredient_id, [...(extra.get(nd.ingredient_id) ?? []), ...Object.values(nd.name ?? {})])
         const isHan = (w) => HAN.test(w) || /[가-힣]/.test(w)
         const list = data
+          .filter((i) => !isNotFood(i) && !(i.merged_into && byId.get(i.merged_into) && isNotFood(byId.get(i.merged_into))))
           .map((i) => ({ ...i, target: i.merged_into && byId.get(i.merged_into) ? i.merged_into : i.id }))
           .flatMap((i) => [
             i.name_key && { key: i.name_key.toLowerCase(), id: i.target, han: false },
             ...['en', 'zh', 'ko'].map((l) => i.name?.[l] && { key: String(i.name[l]).toLowerCase(), id: i.target, han: isHan(i.name[l]) }),
             ...(i.aliases ?? []).map((a) => a && { key: String(a).toLowerCase(), id: i.target, han: isHan(a) }),
+            ...(extra.get(i.id) ?? []).map((a) => a && { key: String(a).toLowerCase(), id: i.target, han: isHan(a) }),
           ])
           // 英文名自动加复数：carrot → carrots，potato → potatoes，berry → berries
           .flatMap((x) => (!x || x.han || /s$/.test(x.key) ? [x] : [x, { ...x, key: /[^aeiou]y$/.test(x.key) ? x.key.slice(0, -1) + 'ies' : /(o|ch|sh|x)$/.test(x.key) ? x.key + 'es' : x.key + 's' }]))
-          .filter((x) => x && x.key.length >= (x.han ? 1 : 2))
+          .filter((x) => x && x.key.length >= (x.han ? 1 : 2) && !NOT_FOOD_KEY.test(x.key))
           // 长的先匹配：「unsweetened almond milk」先认成杏仁奶，不会只认出 milk
           .sort((a, b) => b.key.length - a.key.length)
         return { list, byId }
@@ -74,6 +91,10 @@ export function segment(text, index) {
     if (c === '(' || c === '（') depth++
     if (depth > 0) taken[i] = true
     if ((c === ')' || c === '）') && depth > 0) depth--
+  }
+  for (const w of STOP_PHRASES) {
+    let at = low.indexOf(w)
+    while (at >= 0) { for (let i = at; i < at + w.length; i++) taken[i] = true; at = low.indexOf(w, at + 1) }
   }
   const hits = []
   for (const k of index.list) {

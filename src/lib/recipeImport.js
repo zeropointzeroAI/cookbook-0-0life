@@ -1,3 +1,4 @@
+import { looseJson } from './looseJson.js'
 import { supabase } from './supabase.js'
 import { parseLine } from './ingredients.js'
 
@@ -10,11 +11,11 @@ const tri = (v) => (typeof v === 'string' ? { zh: '', en: v, ko: '' } : Object.f
 
 // —— 1. 粘贴：Claude 整理好的「导入格式」（JSON，允许外面包着 ```json ）——
 export function parsePasted(text) {
-  const s = String(text || '').trim().replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '').trim()
-  const start = s.indexOf('{'), end = s.lastIndexOf('}')
-  if (start < 0 || end < start) throw new Error('format')
   let d
-  try { d = JSON.parse(s.slice(start, end + 1)) } catch { throw new Error('format') }
+  try { d = looseJson(text) } catch { throw new Error('format') }
+  if (Array.isArray(d)) d = d[0]
+  // 有的 AI 会包一层：{"recipe": {...}}
+  if (d && typeof d === 'object' && !d.title) { const inner = Object.values(d).find((v) => v && typeof v === 'object' && v.title); if (inner) d = inner }
   if (!d || typeof d !== 'object' || !d.title) throw new Error('format')
   const ings = (Array.isArray(d.ingredients) ? d.ingredients : []).map((x) => {
     if (x && typeof x === 'object' && x.group) return { group: tri(x.group) }

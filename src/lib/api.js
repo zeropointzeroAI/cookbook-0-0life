@@ -55,6 +55,8 @@ export async function listAllNodes() {
   return run(supabase.from('ranking_nodes').select('id, parent_id, domain, slug, name, icon, image_url, ingredient_id').order('position'))
 }
 export async function listAllIngredients() {
+  const r0 = await supabase.from('ingredients').select('id, name_key, name, aliases, allergens, image_url, merged_into, review, created_at')
+  if (!r0.error) return r0.data
   const r = await supabase.from('ingredients').select('id, name_key, name, aliases, allergens, image_url, merged_into')
   if (!r.error) return r.data
   return run(supabase.from('ingredients').select('id, name_key, name, image_url, merged_into'))
@@ -333,8 +335,44 @@ export async function saveIngredientRanking(ingredientId, productIds) {
 
 // 食材 → 排行榜里对应的分类（食材页统一用分类页的排版）
 export async function getNodeSlugForIngredient(id) {
-  const rows = await run(supabase.from('ranking_nodes').select('slug').eq('ingredient_id', id).limit(1))
+  // 合并过的食材：先找到正式的那一个
+  const ing = await run(supabase.from('ingredients').select('merged_into').eq('id', id).maybeSingle())
+  const target = ing?.merged_into || id
+  const rows = await run(supabase.from('ranking_nodes').select('slug').eq('ingredient_id', target).limit(1))
   return rows[0]?.slug ?? null
+}
+
+// 菜谱里认不出来的新食材：自动建进食材表（标成「待整理」），管理员在后台检查后加进食材库
+const NOT_FOOD = /^(水|清水|温水|冷水|热水|开水|冰水|冰块|冰|凉水|water|warm water|cold water|hot water|boiling water|ice|ice water|ice cubes|물|찬물|따뜻한 물|뜨거운 물|얼음|얼음물)$/i
+const cleanName = (v) => String(v || '').replace(/[（(][^）)]*[）)]/g, '').replace(/\s+/g, ' ').replace(/^[\s,，、:：]+|[\s,，、:：。.]+$/g, '').trim()
+export async function addNewIngredients(lines, itemId) {
+  const want = []
+  for (const l of lines) {
+    const name = { zh: cleanName(l.name?.zh), en: cleanName(l.name?.en).toLowerCase(), ko: cleanName(l.name?.ko) }
+    if (!name.zh && !name.en && !name.ko) continue
+    if ([name.zh, name.en, name.ko].some((x) => x && NOT_FOOD.test(x))) continue
+    const key = (name.en || name.zh || name.ko).slice(0, 60)
+    if (key.length < 2 && !/[\u3400-\u9fff가-힣]/.test(key)) continue
+    want.push({ key, name: { ...name, en: name.en ? name.en.replace(/\b\w/g, (c) => c.toUpperCase()) : '' } })
+  }
+  if (!want.length) return 0
+  const { data, error } = await supabase.rpc('add_recipe_ingredients', { _items: want.slice(0, 40), _item: itemId ?? null })
+  if (error) return 0 // 还没运行 0014：不影响保存菜谱
+  return data ?? 0
+}
+export async function setIngredientReviewed(id) {
+  const { error } = await supabase.from('ingredients').update({ review: false }).eq('id', id)
+  if (error) throw error
+}
+export async function addIngredientToLibrary(ing, parent) {
+  const tail = (ing.name?.en || ing.name_key || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || String(ing.id).slice(0, 8)
+  const slug = `${parent.slug}-${tail}`
+  const name = { zh: ing.name?.zh || '', en: ing.name?.en || ing.name_key, ko: ing.name?.ko || '' }
+  const exists = await run(supabase.from('ranking_nodes').select('id').eq('slug', slug).maybeSingle())
+  if (exists) await run(supabase.from('ranking_nodes').update({ ingredient_id: ing.id }).eq('id', exists.id))
+  else await run(supabase.from('ranking_nodes').insert({ parent_id: parent.id, domain: parent.domain || 'food', slug, name, ingredient_id: ing.id, position: 900, blurb: {} }))
+  await supabase.from('ingredients').update({ review: false }).eq('id', ing.id)
+  return slug
 }
 
 // 图片框里贴进带 <img src="…"> 的代码时，自动取出图片网址
