@@ -109,7 +109,6 @@ export function ProductCard({ item }) {
         {brand && <p className="eyebrow">{brand}</p>}
         <h3 className="font-serif text-[17px] sm:text-[22px] leading-[1.2] line-clamp-3">{pick(item.title)}</h3>
         {pick(item.summary) && <p className="hidden sm:block text-muted text-[15px] leading-relaxed line-clamp-3">{pick(item.summary)}</p>}
-        <div className="mt-2 hidden sm:block"><Byline item={item} small /></div>
         <div className="flex items-center justify-between mt-1 text-[15px]"><Price product={item.product} /><Rating value={item.product?.rating} /></div>
       </div>
     </Link>

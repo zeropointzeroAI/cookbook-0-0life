@@ -4,7 +4,7 @@ import { useI18n } from '../lib/i18n.jsx'
 import { useAuth } from '../lib/auth.jsx'
 import { useAsync } from '../lib/useAsync.js'
 import { getItem, getRelatedRecipes, imgUrl } from '../lib/api.js'
-import { Byline, Price, Rating, RecipeCard } from '../components/Cards.jsx'
+import { Price, Rating, RecipeCard } from '../components/Cards.jsx'
 import { ExternalIcon, PencilIcon } from '../components/Icons.jsx'
 import { platformOf, PLATFORM_LABEL, DISCLOSURE_KO } from '../lib/ingredients.js'
 
@@ -39,7 +39,6 @@ export default function ProductDetail() {
           {p.brand && <p className="eyebrow">{p.brand}</p>}
           <h1 className="font-serif text-[36px] sm:text-[52px] leading-[1.08] mt-3">{pick(it.title)}</h1>
           <div className="mt-5 flex items-center gap-5 text-xl"><Price product={p} /><Rating value={p.rating} /></div>
-          <div className="mt-5"><Byline item={it} /></div>
           {p.affiliate_url && (
             <>
               <a href={p.affiliate_url} target="_blank" rel="sponsored noopener noreferrer" className="btn-primary min-h-14 px-7 text-lg mt-8">
