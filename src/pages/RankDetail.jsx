@@ -4,6 +4,7 @@ import { useI18n, LANGS } from '../lib/i18n.jsx'
 import { useAuth } from '../lib/auth.jsx'
 import { useAsync } from '../lib/useAsync.js'
 import { getRankNode, getIngredient, getRecipesUsingNames, listItems, updateRankNode, saveIngredientRanking, uploadImage, imgUrl } from '../lib/api.js'
+import { RichBlurb, BlurbField } from '../components/RichBlurb.jsx'
 import { spriteURL } from '../lib/sprites.js'
 import { Price, RecipeCard } from '../components/Cards.jsx'
 import { ArrowUpIcon, ArrowDownIcon, TrashIcon, PencilIcon } from '../components/Icons.jsx'
@@ -86,7 +87,7 @@ function AdminPanel({ node, ingredientId, ranking, onSaved, mode = 'info' }) {
       <div className="grid gap-2">
         <span className="text-[15px]">{t('hub.blurb')}</span>
         {LANGS.map(({ code: l, label }) => (
-          <textarea key={l} rows={4} className={`${field} resize-y`} value={blurb[l] || ''} placeholder={label} onChange={(e) => setBlurb({ ...blurb, [l]: e.target.value })} />
+          <BlurbField key={l} className={field} userId={user?.id} value={blurb[l] || ''} placeholder={label} onChange={(v) => setBlurb((b) => ({ ...b, [l]: v }))} />
         ))}
       </div>
       </>}
@@ -169,9 +170,7 @@ export default function RankDetail() {
           <h1 className="font-serif text-[44px] sm:text-[60px] leading-none mt-2">{pick(node.name)}</h1>
           {leaf && <p className="mt-3 text-muted text-lg">{[node.name?.en, lang !== 'ko' && node.name?.ko].filter((x) => x && x !== pick(node.name)).join(' · ')}</p>}
           {blurb && (
-            <div className={`mt-4 leading-relaxed text-ink/80 max-w-2xl flex flex-col gap-[0.9em] ${leaf ? 'text-[17px]' : 'font-serif italic text-[18px] text-muted'}`}>
-              {blurb.split(/\n+/).map((x) => x.trim()).filter(Boolean).map((x, k) => <p key={k}>{x}</p>)}
-            </div>
+            <RichBlurb text={blurb} className={`mt-4 leading-relaxed text-ink/80 max-w-2xl ${leaf ? 'text-[17px]' : 'font-serif italic text-[18px] text-muted'}`} />
           )}
           {leaf && ingInfo && (ingInfo.allergens || ingInfo.aliases?.length > 0) && (
             <div className="mt-5 flex flex-wrap gap-2 text-[14px]">
