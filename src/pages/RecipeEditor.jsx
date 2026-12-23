@@ -3,9 +3,9 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase.js'
 import { useAuth } from '../lib/auth.jsx'
 import { useI18n, LANGS } from '../lib/i18n.jsx'
-import { getItem, listCategories, listTags, setItemTags, uploadImage, imgUrl, imageFromClipboard } from '../lib/api.js'
+import { getItem, listCategories, listTags, setItemTags, uploadImage, imgUrl, imageFromClipboard, addNewIngredients } from '../lib/api.js'
 import { suggestDietTags, mealTagFromCategory } from '../lib/tagSuggest.js'
-import { loadIngredientIndex, lineIngredientIds } from '../lib/ingredients.js'
+import { loadIngredientIndex, lineIngredientIds, resetIngredientIndex } from '../lib/ingredients.js'
 import { parseLine } from '../lib/ingredients.js'
 import { parsePasted, importFromUrl, imageFile } from '../lib/recipeImport.js'
 import { parseVideo, youtubeId } from '../lib/video.js'
@@ -297,6 +297,11 @@ export default function RecipeEditor() {
       }
       const { error: dErr } = await supabase.from('recipe_details').upsert(details)
       if (dErr) throw dErr
+      // 认不出来的食材 → 自动建进食材表（待整理），不影响保存
+      if (ingIndex) {
+        const unknown = cleanIngs.filter((x) => !x.group && !lineIngredientIds({ name: tri(x.name) }, ingIndex).length).map((x) => ({ name: tri(x.name) }))
+        if (unknown.length) { try { if (await addNewIngredients(unknown, itemId)) resetIngredientIndex() } catch { /* ignore */ } }
+      }
       // 「0糖0添加」现在用标签表示，分类跟着标签同步（使命页等还在用这个分类）
       const ns = allCats.find((c) => c.slug === 'no-sugar')
       const catIds = !ns || !allTags.length ? cats : tags.includes('no-sugar') ? [...new Set([...cats, ns.id])] : cats.filter((c) => c !== ns.id)
