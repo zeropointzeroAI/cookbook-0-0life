@@ -114,3 +114,20 @@ export function swapStep(text, index, swapById) {
     return { text: short, swapped: true, was: p.text }
   })
 }
+
+// 菜谱列表用：一次取全部菜谱的食材，算出「含过敏原又没有替换」的菜谱 id
+let ingCache = null
+export function loadRecipeIngredients() {
+  if (!supabase) return Promise.resolve(new Map())
+  if (!ingCache) ingCache = supabase.from('recipe_details').select('item_id, ingredients').then(({ data, error }) => {
+    if (error) { ingCache = null; throw error }
+    return new Map((data ?? []).map((r) => [r.item_id, Array.isArray(r.ingredients) ? r.ingredients.filter(Boolean) : []]))
+  })
+  return ingCache
+}
+export function blockedRecipes(ingMap, index, swaps, allergies) {
+  const out = new Set()
+  if (!ingMap || !index || !allergies?.length) return out
+  for (const [id, lines] of ingMap) if (planSwaps(lines, index, swaps, allergies).some((h) => h && !h.swap)) out.add(id)
+  return out
+}
