@@ -38,7 +38,7 @@ export default function ProductDetail() {
         <div className="min-w-0">
           {p.brand && <p className="eyebrow">{p.brand}</p>}
           <h1 className="font-serif text-[36px] sm:text-[52px] leading-[1.08] mt-3">{pick(it.title)}</h1>
-          <div className="mt-5 flex items-center gap-5 text-xl"><Price product={p} /><Rating value={p.rating} /></div>
+          <div className="mt-5 flex items-center gap-5 text-xl"><span className="text-primary text-[40px] leading-none"><Price product={p} /></span><Rating value={p.rating} /></div>
           {p.affiliate_url && (
             <>
               <a href={p.affiliate_url} target="_blank" rel="sponsored noopener noreferrer" className="btn-primary min-h-14 px-7 text-lg mt-8">
