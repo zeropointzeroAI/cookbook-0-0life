@@ -96,7 +96,7 @@ function AdminPanel({ node, ingredientId, ranking, onSaved, mode = 'info', path 
   const [msg, setMsg] = useState('')
   const [detail, setDetail] = useState(false)
   const [np, setNp] = useState(null) // 新产品表单 { name, brand, price, url, image }
-  const upNp = async (f) => { if (!f) return; setBusy(true); try { const u = await uploadImage(f, user.id, 'products'); setNp((x) => ({ ...x, image: u })) } catch (e) { setMsg(e.message) } finally { setBusy(false) } }
+  const upNp = async (f) => { if (!f) return; setBusy(true); try { const u = await uploadImage(f, user.id, 'products', { crop: 1 }); if (u) setNp((x) => ({ ...x, image: u })) } catch (e) { setMsg(e.message) } finally { setBusy(false) } }
   const createProduct = async () => {
     const name = (np.name.trim() || np.title?.ko || np.title?.zh || np.title?.en || '').trim(); if (!name) return
     setBusy(true); setMsg('')
@@ -140,7 +140,7 @@ function AdminPanel({ node, ingredientId, ranking, onSaved, mode = 'info', path 
 
   const move = (k, d) => setList((a) => { const b = [...a]; const j = k + d; if (j < 0 || j >= b.length) return a; [b[k], b[j]] = [b[j], b[k]]; return b })
   const hits = q.trim() ? all.filter((p) => !list.some((x) => x.id === p.id) && JSON.stringify(p.title).toLowerCase().includes(q.trim().toLowerCase())).slice(0, 8) : []
-  const upload = async (f) => { if (!f) return; setBusy(true); try { setImage(await uploadImage(f, user.id, 'categories')) } catch (e) { setMsg(e.message) } finally { setBusy(false) } }
+  const upload = async (f) => { if (!f) return; setBusy(true); try { const u = await uploadImage(f, user.id, 'categories', { crop: 1, round: true }); if (u) setImage(u) } catch (e) { setMsg(e.message) } finally { setBusy(false) } }
   const save = async () => {
     setBusy(true); setMsg('')
     try {

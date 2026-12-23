@@ -14,7 +14,7 @@ export default function ImagePicker({ value, onChange }) {
   async function upload(file) {
     if (!file || !file.type.startsWith('image/')) return
     setBusy(true); setErr('')
-    try { onChange(await uploadImage(file, session.user.id, 'products')) }
+    try { const u = await uploadImage(file, session.user.id, 'products', { crop: 1 }); if (u) onChange(u) }
     catch (e) { setErr(e.message) }
     setBusy(false)
   }

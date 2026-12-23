@@ -205,7 +205,7 @@ export default function RecipeEditor() {
   async function onCover(file) {
     if (!file) return
     setBusy('upload'); setMsg(null)
-    try { setCover(await uploadImage(file, session.user.id, 'recipes')) }
+    try { const u = await uploadImage(file, session.user.id, 'recipes', { crop: 4 / 3 }); if (u) setCover(u) }
     catch (e) { setMsg({ type: 'error', text: e.message }) }
     setBusy('')
   }
