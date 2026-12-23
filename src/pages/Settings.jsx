@@ -7,6 +7,7 @@ import { COUNTRIES, countryName } from '../lib/countries.js'
 import AvatarEditor from '../components/AvatarEditor.jsx'
 import Avatar from '../components/Avatar.jsx'
 import Flag from '../components/Flag.jsx'
+import { ALLERGENS, useAllergy } from '../lib/allergy.js'
 
 // 设置：头像（像素）、昵称、@用户名、国家（国旗）、一句话介绍；以后的「过敏食物替换」也放这里
 export default function Settings() {
@@ -96,11 +97,46 @@ export default function Settings() {
         </div>
       </section>
 
-      {/* #5：过敏食物替换，以后在这里做 */}
-      <section className="card p-5 sm:p-7 opacity-70">
-        <h2 className="font-serif text-2xl">{t('set.allergy')}</h2>
-        <p className="mt-2 text-muted text-[15px]">{t('set.allergyHint')}</p>
-      </section>
+      <AllergySection />
     </main>
+  )
+}
+
+// 过敏食物：点选即保存；只有本人能看到（存在 user_prefs）
+function AllergySection() {
+  const { t, lang } = useI18n()
+  const a = useAllergy()
+  const [err, setErr] = useState('')
+  const [saved, setSaved] = useState(false)
+  const save = async (patch) => {
+    setErr(''); setSaved(false)
+    try { await a.save(patch); setSaved(true) } catch (e) { setErr(e.message) }
+  }
+  const toggle = (c) => save({ allergies: a.allergies.includes(c) ? a.allergies.filter((x) => x !== c) : [...a.allergies, c] })
+  useEffect(() => { if (location.hash.includes('allergy')) document.getElementById('allergy')?.scrollIntoView({ block: 'start' }) }, [])
+  return (
+    <section id="allergy" className="grid gap-4 scroll-mt-28">
+      <h2 className="font-serif text-3xl">{t('set.allergy')}</h2>
+      <div className="card p-5 sm:p-7 grid gap-5">
+        <p className="text-muted text-[15px] leading-relaxed">{t('set.allergyHint')}</p>
+        <div className="flex flex-wrap gap-2">
+          {ALLERGENS.map(([c, name]) => {
+            const on = a.allergies.includes(c)
+            return (
+              <button key={c} type="button" aria-pressed={on} onClick={() => toggle(c)}
+                className={`min-h-10 px-4 rounded-full border text-[15px] transition-colors ${on ? 'bg-primary/10 border-primary text-primary' : 'border-line text-muted hover:text-ink hover:border-ink/40'}`}>
+                {on && '✓ '}{name[lang] || name.en}
+              </button>
+            )
+          })}
+        </div>
+        <label className="flex items-start justify-between gap-4 pt-4 border-t border-line cursor-pointer">
+          <span><span className="block text-[16px]">{t('set.autoSwap')}</span><span className="block text-[13px] text-muted mt-1">{t('set.autoSwapHint')}</span></span>
+          <input type="checkbox" role="switch" className="sr-only peer" checked={a.autoSwap} onChange={(e) => save({ autoSwap: e.target.checked })} />
+          <span aria-hidden="true" className="relative shrink-0 w-12 h-7 rounded-full bg-line peer-checked:bg-primary transition-colors peer-focus-visible:ring-2 ring-primary/40 after:absolute after:top-1 after:left-1 after:w-5 after:h-5 after:rounded-full after:bg-white after:transition-transform peer-checked:after:translate-x-5" />
+        </label>
+        <p className="text-[13px] text-muted">{t('set.allergyNote')}{saved && <span className="ml-2 text-[#3F5A2E]">{t('set.saved')}</span>}{err && <span className="ml-2 text-primary">{err}</span>}</p>
+      </div>
+    </section>
   )
 }

@@ -8,6 +8,7 @@ import { scaleLine } from '../lib/scale.js'
 import { lineCost } from '../lib/cost.js'
 import { Price } from './Cards.jsx'
 import { CloseIcon } from './Icons.jsx'
+import { swapLine, allergenName } from '../lib/allergy.js'
 
 const fmtAmount = (amount, factor) => (amount ? scaleLine(amount, factor) : '')
 
@@ -116,7 +117,8 @@ function Name({ parts }) {
 }
 
 // 食材清单：份量一列、名称一列（只有食材词有下划线）、右侧购买按钮
-export default function IngredientList({ lines, factor, onProducts }) {
+// plan：每个食材行的过敏情况（见 lib/allergy.js planSwaps）；mine：显示「我的版本」
+export default function IngredientList({ lines, factor, onProducts, plan, mine }) {
   const { t, lang } = useI18n()
   const idx = useAsync(() => loadIngredientIndex(), [])
   // 小组标题（如「用料」「腌肉料」）和普通食材行分开：rows 只放食材行
@@ -149,7 +151,8 @@ export default function IngredientList({ lines, factor, onProducts }) {
     const best = id && rank.data?.get(id)?.[0]
     return best?.product?.product?.affiliate_url ? { url: best.product.product.affiliate_url, product: best.product, packageGrams: best.package_grams } : null
   }
-  const buys = rows.map((_, k) => buyFor(k))
+  // 我的版本里已替换的行：原食材的购买按钮不再适用
+  const buys = rows.map((_, k) => (mine && plan?.[k]?.swap ? null : buyFor(k)))
   const buyKey = buys.map((b) => b?.product?.id || '').join(',')
   useEffect(() => { onProducts?.(buys.map((b) => b?.product).filter(Boolean)) }, [buyKey]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -201,6 +204,25 @@ export default function IngredientList({ lines, factor, onProducts }) {
           const native = lang === 'zh' ? (r.zh ? 'zh' : null) : lang === 'ko' ? (r.ko ? 'ko' : r.zh ? 'zh' : null) : null
           const mainKey = r.en ? 'en' : native || 'zh'
           const subKey = mainKey === 'en' ? native : null
+          const hit = plan?.[k]
+          const sw = mine && hit?.swap ? swapLine(hit.swap, r, factor, lang) : null
+          const alNames = hit ? hit.allergens.map((a) => allergenName(a, lang)).join('、') : ''
+          if (sw) {
+            const nl = lang === 'en' ? null : lang
+            const nMain = sw.name?.en || sw.name?.[lang] || '', nSub = nl && sw.name?.[nl] && sw.name[nl] !== nMain ? sw.name[nl] : ''
+            return (
+              <li key={`l${n}`} className="grid grid-cols-[4.5rem_minmax(0,1fr)] sm:grid-cols-[6rem_minmax(0,1fr)_auto] gap-x-3 items-start sm:items-center px-4 sm:px-5 py-3.5 bg-primary/[0.04]">
+                <span className="font-mono text-[14px] sm:text-[15px] leading-tight tabular-nums text-primary">
+                  {sw.amount}{sw.amount && sw.unit && <span className="opacity-70"> {sw.unit}</span>}
+                </span>
+                <span className="min-w-0 leading-snug">
+                  <s className="block text-[13px] text-muted">{fmtAmount(r.amount, factor)}{r.unit && ` ${r.unit}`} {r[mainKey]}{subKey && r[subKey] ? ` | ${r[subKey]}` : ''}</s>
+                  <span className="block text-[16px] sm:text-[17px] text-primary">{nMain}{nSub && ` | ${nSub}`}</span>
+                </span>
+                <span className="hidden sm:block"><span className="inline-block rounded-full bg-primary/10 text-primary text-[12px] px-2.5 py-1 whitespace-nowrap">{t('alg.swapped')}</span></span>
+              </li>
+            )
+          }
           return (
             <li key={`l${n}`} className="grid grid-cols-[4.5rem_minmax(0,1fr)] sm:grid-cols-[6rem_minmax(0,1fr)_auto] gap-x-3 items-start sm:items-center px-4 sm:px-5 py-3.5">
               <span className="font-mono text-[14px] sm:text-[15px] leading-tight tabular-nums">
@@ -211,6 +233,7 @@ export default function IngredientList({ lines, factor, onProducts }) {
                   <Name parts={segs[k][mainKey]} onPick={pickIng} />
                   {subKey && <> | <Name parts={segs[k][subKey]} onPick={pickIng} /></>}
                 </span>
+                {hit && <span className="mt-1 inline-block rounded-full bg-primary/10 text-primary text-[12px] px-2.5 py-0.5">{t('alg.contains').replace('{a}', alNames)}{mine && !hit.swap && ` · ${t('alg.noSwap')}`}</span>}
                 {buys[k] && <span className="sm:hidden mt-2 flex items-center gap-2 no-print"><BuyButton url={buys[k].url} product={buys[k].product} small /><CostNote c={costs[k]} money={money} t={t} /></span>}
               </span>
               <span className="no-print hidden sm:flex flex-col items-end gap-1">{buys[k] && <><BuyButton url={buys[k].url} product={buys[k].product} small /><CostNote c={costs[k]} money={money} t={t} /></>}</span>

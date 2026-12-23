@@ -15,6 +15,8 @@ import ShareButton from '../components/ShareButton.jsx'
 import { AddToPlan } from './CookPlan.jsx'
 import UserChip from '../components/UserChip.jsx'
 import { youtubeId } from '../lib/video.js'
+import { useAllergy, loadSwaps, planSwaps, swapStep, allergenName } from '../lib/allergy.js'
+import { loadIngredientIndex } from '../lib/ingredients.js'
 
 function Stars({ itemId }) {
   const { t } = useI18n()
@@ -85,6 +87,14 @@ export default function RecipeDetail() {
   const [ingProducts, setIngProducts] = useState([])
   const sheetRef = useRef(null)
   const [pdfBusy, setPdfBusy] = useState(false)
+  // 过敏替换：按设置算出每行要不要换；「我的版本 / 原版」可以切换
+  const allergy = useAllergy()
+  const idx = useAsync(() => loadIngredientIndex(), [])
+  const swaps = useAsync(() => loadSwaps(), [])
+  const plan = useMemo(() => planSwaps(lines, idx.data, swaps.data, allergy.allergies), [lines, idx.data, swaps.data, allergy.allergies])
+  const [mineSel, setMineSel] = useState(null)
+  const mine = mineSel ?? allergy.autoSwap
+  const swapById = useMemo(() => new Map(plan.filter((h) => h?.swap).map((h) => [h.id, h.swap])), [plan])
   async function savePdf() {
     if (!sheetRef.current || !item.data) return
     setPdfBusy(true)
@@ -158,10 +168,30 @@ export default function RecipeDetail() {
             </div>
           )}
 
+          {plan.some(Boolean) && (() => {
+            const nSwap = plan.filter((h) => h?.swap).length
+            const none = [...new Set(plan.filter((h) => h && !h.swap).flatMap((h) => h.allergens))].map((a) => allergenName(a, lang)).join('、')
+            return (
+              <div className="mt-8 rounded-2xl bg-primary/[0.06] border border-primary/20 p-4 grid gap-3 no-print">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div role="group" aria-label={t('alg.mine')} className="inline-flex rounded-full border border-line bg-card p-0.5 text-[14px]">
+                    {[[false, t('alg.orig')], [true, t('alg.mine')]].map(([v, label]) => (
+                      <button key={label} type="button" aria-pressed={mine === v} onClick={() => setMineSel(v)}
+                        className={`min-h-9 px-4 rounded-full ${mine === v ? 'bg-primary text-white' : 'text-muted hover:text-ink'}`}>{label}</button>
+                    ))}
+                  </div>
+                  <Link to="/settings#allergy" className="text-[13px] text-muted underline underline-offset-4">{t('alg.settings')}</Link>
+                </div>
+                {mine && nSwap > 0 && <p className="text-[14px] text-primary">{t('alg.banner').replace('{n}', String(nSwap))}</p>}
+                {none && <p className="text-[14px] text-primary">⚠ {t('alg.bannerNone').replace('{a}', none)}</p>}
+              </div>
+            )
+          })()}
+
           {lines.length > 0 && (
             <section className="mt-8">
               {!lines[0]?.group && <h3 className="eyebrow !text-muted mb-4">{t('recipe.ingredientList')}</h3>}
-              <div><IngredientList lines={lines} factor={factor} onProducts={setIngProducts} /></div>
+              <div><IngredientList lines={lines} factor={factor} onProducts={setIngProducts} plan={plan} mine={mine} /></div>
             </section>
           )}
 
@@ -180,7 +210,11 @@ export default function RecipeDetail() {
                 <li key={k} className="grid grid-cols-[2.5rem_minmax(0,1fr)] gap-2">
                   <span className="font-serif text-[34px] leading-none text-primary">{k + 1}</span>
                   <div className="min-w-0">
-                    <p className="text-[19px] sm:text-[21px] leading-relaxed whitespace-pre-line">{s.filter(Boolean).join(' | ').replace(/\u200b/g, '')}</p>
+                    <p className="text-[19px] sm:text-[21px] leading-relaxed whitespace-pre-line">{mine && swapById.size
+                      ? s.filter(Boolean).map((x, j) => <span key={j}>{j > 0 && ' | '}{swapStep(x.replace(/\u200b/g, ''), idx.data, swapById).map((p, q) => p.swapped
+                        ? <mark key={q} title={p.was} className="bg-transparent text-primary border-b border-dashed border-primary">{p.text}</mark>
+                        : <span key={q}>{p.text}</span>)}</span>)
+                      : s.filter(Boolean).join(' | ').replace(/\u200b/g, '')}</p>
                     {rawSteps[k]?.images?.length > 0 && (
                       <div className="mt-4 grid grid-cols-2 sm:grid-cols-3 gap-3 max-w-3xl">
                         {rawSteps[k].images.map((u) => <img key={u} src={imgUrl(u)} alt="" loading="lazy" className="w-full aspect-[4/3] object-cover rounded-xl border border-line" />)}
