@@ -107,14 +107,14 @@ function RangePicker({ from, to, onApply, onClose }) {
 const slotOf = (r) => { const tag = (r.tags || []).find((x) => x.kind === 'meal'); return tag ? (SLOTS.includes(tag.slug) ? tag.slug : tag.slug === 'drink' ? 'snack' : 'main') : 'main' }
 const TINT = { breakfast: '#F2EADF', main: '#F3DFD6', snack: '#E4EADB' }
 
-// 菜谱纸卡（和「菜谱夹」同一款）：0.0LIFE 标、照片、菜名、编号和用时
+// 菜谱纸卡（和「菜谱夹」同一款）：0.0_Cook 标、照片、菜名、编号和用时
 function PaperCard({ r, no, small = false }) {
   const { pick } = useI18n()
   return (
     <span className="paper-card" style={small ? { width: 'var(--mini, 76px)' } : undefined}>
       <span className="paper">
         <span className="frame">
-          <span className="mark">0.0LIFE</span>
+          <span className="mark">0.0_Cook</span>
           {r.cover_url ? <img src={imgUrl(r.cover_url)} alt="" draggable={false} /> : <span className="noimg" />}
           <span className="zh">{pick(r.title)}</span>
           <span className="ft">{no != null && <span>No. {String(no).padStart(2, '0')}</span>}{r.recipe?.minutes ? <span>{r.recipe.minutes} min</span> : null}</span>
