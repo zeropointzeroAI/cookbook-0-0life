@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase.js'
 import { useAuth } from '../lib/auth.jsx'
 import { useI18n, LANGS } from '../lib/i18n.jsx'
-import { getItem, listCategories, uploadImage, imgUrl, imgFromPaste, isCoupangBanner, BANNER_WARN } from '../lib/api.js'
+import { getItem, listCategories, uploadImage, imgUrl, imgFromPaste, isCoupangBanner, BANNER_WARN, imageFromClipboard } from '../lib/api.js'
 import { platformOf } from '../lib/ingredients.js'
 import { TrashIcon, PlusIcon } from '../components/Icons.jsx'
 
@@ -128,7 +128,7 @@ export default function ProductEditor() {
               <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => { onCover(e.target.files?.[0]); e.target.value = '' }} />
             </div>
           </div>
-          <input className="input text-sm" value={cover.startsWith('http') ? cover : ''} placeholder={t('pe.imageUrl')} onChange={(e) => setCover(imgFromPaste(e.target.value))} />
+          <input className="input text-sm" value={cover.startsWith('http') ? cover : ''} placeholder="截图后点这里 Ctrl+V 直接上传，或贴图片网址" onPaste={(e) => { const f = imageFromClipboard(e); if (f) { e.preventDefault(); onCover(f) } }} onChange={(e) => setCover(imgFromPaste(e.target.value))} />
           {isCoupangBanner(cover) && <p className="text-[14px] text-[#8E3F22]">{BANNER_WARN}</p>}
         </div>
 

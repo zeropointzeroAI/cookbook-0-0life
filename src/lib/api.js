@@ -142,7 +142,25 @@ export async function getRatings(itemId, userId) {
 export const rate = (itemId, stars) => run(supabase.from('ratings').upsert({ item_id: itemId, stars }, { onConflict: 'user_id,item_id' }))
 
 // 图片上传到 media/<用户id>/...
+// 上传前压缩：最长边 1200px，转成 webp（截图常常几 MB，压完一般只有几十 KB）
+async function shrinkImage(file, max = 1200) {
+  if (!/^image\/(png|jpe?g|webp|bmp)$/i.test(file.type || '')) return file
+  try {
+    const bmp = await createImageBitmap(file)
+    const k = Math.min(1, max / Math.max(bmp.width, bmp.height))
+    const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k)
+    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height)
+    const blob = await new Promise((r) => c.toBlob(r, 'image/webp', 0.85))
+    if (!blob || blob.size >= file.size) return file
+    return new File([blob], (file.name || 'image').replace(/\.[^.]+$/, '') + '.webp', { type: 'image/webp' })
+  } catch { return file }
+}
+
+// 从粘贴事件里取图片（截图后 Ctrl+V）
+export const imageFromClipboard = (e) => [...(e.clipboardData?.items || [])].find((x) => x.type.startsWith('image/'))?.getAsFile() || null
+
 export async function uploadImage(file, userId, folder = 'uploads') {
+  file = await shrinkImage(file)
   const ext = (file.name?.split('.').pop() || 'jpg').toLowerCase()
   const path = `${userId}/${folder}/${crypto.randomUUID()}.${ext}`
   const { error } = await supabase.storage.from('media').upload(path, file, { contentType: file.type, upsert: false })

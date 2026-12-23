@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { useI18n, LANGS } from '../lib/i18n.jsx'
 import { useAuth } from '../lib/auth.jsx'
 import { useAsync } from '../lib/useAsync.js'
-import { getRankNode, getIngredient, getRecipesUsingNames, listItems, updateRankNode, saveIngredientRanking, uploadImage, imgUrl, imgFromPaste, isCoupangBanner, BANNER_WARN } from '../lib/api.js'
+import { getRankNode, getIngredient, getRecipesUsingNames, listItems, updateRankNode, saveIngredientRanking, uploadImage, imgUrl, imgFromPaste, isCoupangBanner, BANNER_WARN, imageFromClipboard } from '../lib/api.js'
 import { RichBlurb, BlurbField } from '../components/RichBlurb.jsx'
 import { AI_SITES, blurbPrompt, productPrompt, extractJson } from '../lib/prompts.js'
 import { supabase } from '../lib/supabase.js'
@@ -117,6 +117,7 @@ function AdminPanel({ node, ingredientId, ranking, onSaved, mode = 'info', path 
   const [msg, setMsg] = useState('')
   const [detail, setDetail] = useState(false)
   const [np, setNp] = useState(null) // 新产品表单 { name, brand, price, url, image }
+  const upNp = async (f) => { if (!f) return; setBusy(true); try { const u = await uploadImage(f, user.id, 'products'); setNp((x) => ({ ...x, image: u })) } catch (e) { setMsg(e.message) } finally { setBusy(false) } }
   const createProduct = async () => {
     const name = (np.name.trim() || np.title?.ko || np.title?.zh || np.title?.en || '').trim(); if (!name) return
     setBusy(true); setMsg('')
@@ -263,9 +264,13 @@ function AdminPanel({ node, ingredientId, ranking, onSaved, mode = 'info', path 
                     <input className={field} value={np.brand} onChange={(e) => setNp({ ...np, brand: e.target.value })} placeholder="品牌" />
                     <input className={field} value={np.pack || ''} onChange={(e) => setNp({ ...np, pack: e.target.value })} placeholder="规格（如 1kg）" />
                     <input className={field} value={np.price} onChange={(e) => setNp({ ...np, price: e.target.value })} placeholder="价格（₩）" inputMode="numeric" />
-                    <div className="flex gap-2 items-center">
+                    <div className="flex gap-2 items-center sm:col-span-2">
                       {np.image.trim() && <img src={imgUrl(np.image.trim())} alt="" className="w-11 h-11 rounded-lg object-cover border border-line shrink-0" />}
-                      <input className={field} value={np.image} onChange={(e) => setNp({ ...np, image: imgFromPaste(e.target.value) })} placeholder="产品图片网址：Coupang 商品大图上右键 → 复制图片地址" />
+                      <label className="shrink-0 min-h-11 px-4 rounded-lg border border-line bg-white hover:bg-card text-[15px] inline-flex items-center cursor-pointer">{busy ? '上传中…' : '上传照片'}
+                        <input type="file" accept="image/*" hidden onChange={(e) => { upNp(e.target.files?.[0]); e.target.value = '' }} /></label>
+                      <input className={field} value={np.image} onChange={(e) => setNp({ ...np, image: imgFromPaste(e.target.value) })}
+                        onPaste={(e) => { const f = imageFromClipboard(e); if (f) { e.preventDefault(); upNp(f) } }}
+                        placeholder="截图后点这里 Ctrl+V 直接上传，或贴图片网址" />
                     </div>
                     {isCoupangBanner(np.image) && <p className="sm:col-span-2 text-[14px] text-[#8E3F22]">{BANNER_WARN}</p>}
                   </div>
