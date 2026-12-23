@@ -152,12 +152,14 @@ ${name ? `产品名称：${name}` : ''}
 }
 
 // 添加菜谱：用户写想做的菜名，或贴一个菜谱网址 / 视频网址 → 生成给 AI 的提示词
-export function recipeCreatePrompt(input) {
+export function recipeCreatePrompt(input, page = null) {
   const s = String(input || '').trim()
   const isUrl = /^https?:\/\//i.test(s)
   const isVideo = /youtube\.com|youtu\.be|bilibili\.com|vimeo\.com/i.test(s)
   const task = !s
     ? '请推荐一道适合在家做的 0 糖、0 添加的家常菜，并写成完整菜谱。'
+    : isUrl && page
+      ? `下面是网站已经帮你从这个网页读取到的菜谱内容（${s}）。不需要再打开网址，请直接根据这些内容整理成完整菜谱，缺的语言翻译补齐：\n${JSON.stringify(page, null, 1)}`
     : isUrl
       ? `请打开这个${isVideo ? '视频' : '网页'}，把里面的菜谱整理成完整菜谱：\n${s}\n如果打不开，请告诉我，不要编造。${isVideo ? '\n这是视频：请在 "video" 里填这个网址，并给每个步骤填 "start" / "end"（这一步在视频里的开始、结束秒数，整数）；看不出来就填 null。' : ''}`
       : `我想做：「${s}」。请写一道这道菜的完整家常菜谱。`

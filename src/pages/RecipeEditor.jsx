@@ -88,6 +88,21 @@ export default function RecipeEditor() {
   const [ask, setAsk] = useState('') // 想做的菜名 / 网址
   const [copied, setCopied] = useState(false)
   const [imgCopied, setImgCopied] = useState(false)
+  const [page, setPage] = useState({ url: '', data: null, state: '' }) // 网站先读网页（给不能上网的 AI 用）
+  useEffect(() => {
+    const u = ask.trim()
+    if (!/^https?:\/\//i.test(u) || /youtube|youtu\.be|bilibili|vimeo/i.test(u)) { setPage({ url: '', data: null, state: '' }); return }
+    if (page.url === u) return
+    setPage({ url: u, data: null, state: 'reading' })
+    const timer = setTimeout(() => {
+      importFromUrl(u).then((d) => {
+        const one = (o) => o?.[d.lang] || o?.en || o?.zh || o?.ko || ''
+        setPage({ url: u, state: 'ok', data: { title: one(d.title), summary: one(d.summary), minutes: d.minutes, servings: d.servings,
+          ingredients: d.ingredients.map((x) => [x.amount, x.unit, one(x.name)].filter(Boolean).join(' ')), steps: d.steps.map((x) => one(x.text)) } })
+      }).catch(() => setPage({ url: u, data: null, state: 'fail' }))
+    }, 700)
+    return () => clearTimeout(timer)
+  }, [ask]) // eslint-disable-line react-hooks/exhaustive-deps
   const [filled, setFilled] = useState('')
   const [detail, setDetail] = useState(editing) // 新建时默认收起，编辑已有菜谱时展开
   const [segOpen, setSegOpen] = useState(null) // 正在标视频片段的步骤
@@ -330,10 +345,15 @@ export default function RecipeEditor() {
           <span className="text-sm font-medium">{t('ai.inputLabel')}</span>
           <input className="input text-lg" value={ask} placeholder={t('ai.inputPh')} onChange={(e) => setAsk(e.target.value)} />
         </label>
+        {page.state && (
+          <p className={`text-[13px] ${page.state === 'ok' ? 'text-[#3F5A2E]' : 'text-muted'}`}>
+            {page.state === 'reading' ? t('ai.pageReading') : page.state === 'ok' ? `✓ ${t('ai.pageOk').replace('{title}', page.data?.title || '')}` : t('ai.pageFail')}
+          </p>
+        )}
         <p className="text-[13px] text-muted">{t('ai.steps')}</p>
         <div className="flex flex-wrap gap-2">
           <button type="button" className="btn-primary min-h-11 px-5" disabled={!ask.trim()}
-            onClick={async () => { await navigator.clipboard.writeText(recipeCreatePrompt(ask)); setCopied(true); setTimeout(() => setCopied(false), 1500) }}>
+            onClick={async () => { await navigator.clipboard.writeText(recipeCreatePrompt(ask, page.url === ask.trim() ? page.data : null)); setCopied(true); setTimeout(() => setCopied(false), 1500) }}>
             {copied ? t('ai.copied') : t('ai.copy')}
           </button>
           {AI_SITES.map((a) => <a key={a.name} href={a.url} target="_blank" rel="noopener" className="btn-outline min-h-11">{t('ai.open')} {a.name} ↗</a>)}
