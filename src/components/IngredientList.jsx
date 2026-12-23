@@ -123,6 +123,10 @@ export default function IngredientList({ lines, factor, onProducts }) {
   const isGroup = (l) => l && typeof l === 'object' && l.group
   const entries = useMemo(() => { let i = 0; return lines.map((l) => (isGroup(l) ? { g: l.group } : { i: i++ })) }, [lines])
   const rows = useMemo(() => lines.filter((l) => !isGroup(l)).map(parseLine), [lines])
+  // 每个食材行属于哪个小类别（第几个组标题之后；组标题前面的算第 0 组）
+  const groupOf = useMemo(() => { const out = []; let g = -1; lines.forEach((l) => { if (isGroup(l)) g++; else out.push(Math.max(g, 0)) }); return out }, [lines])
+  const groupNames = useMemo(() => lines.filter(isGroup).map((l) => l.group), [lines])
+  const [have, setHave] = useState(() => new Set()) // 家里已有的小类别：不算进「第一次需要买齐」
 
   // 每行的名称切片 + 用到的食材
   const segs = useMemo(() => rows.map((r) => ({
@@ -156,19 +160,26 @@ export default function IngredientList({ lines, factor, onProducts }) {
     if (!b?.product) return null
     return lineCost({ amount: r.amount, unit: r.unit, factor, product: b.product, packageGrams: b.packageGrams, titleText: Object.values(b.product.title ?? {}).join(' ') })
   })
-  const summary = (() => {
+  const sumOf = (pick) => {
     let used = 0, buy = 0, ok = 0, unknown = 0
     const seen = new Set()
     costs.forEach((c, k) => {
-      if (!c) return
+      if (!c || !pick(k)) return
       if (c.status === 'ok') { used += c.cost; ok++ } else unknown++
       const id = buys[k].product.id
       if (seen.has(id)) return
       seen.add(id)
       if (c.price) buy += c.price * (c.packs || 1)
     })
-    return { used, buy, ok, unknown, missing: rows.length - costs.filter(Boolean).length }
-  })()
+    return { used, buy, ok, unknown }
+  }
+  const all = sumOf(() => true)
+  // 「这次花费」照算所有用量；「第一次需要买齐」不算家里已有的类别
+  const summary = { ...all, buy: sumOf((k) => !have.has(groupOf[k])).buy, missing: rows.length - costs.filter(Boolean).length }
+  // 每个小类别各算一次（只列有价格的组）
+  const groupCount = Math.max(groupNames.length, 1)
+  const groupSums = Array.from({ length: groupCount }, (_, g) => ({ g, name: groupNames[g], ...sumOf((k) => groupOf[k] === g) })).filter((x) => x.ok + x.unknown > 0)
+  const toggleHave = (g) => setHave((h) => { const n = new Set(h); n.has(g) ? n.delete(g) : n.add(g); return n })
   const pickIng = (id, anchor) => setOpen((o) => (o?.id === id && o.anchor === anchor ? null : { id, anchor }))
   const platforms = [...new Set(buys.filter(Boolean).map((b) => platformOf(b.url)))]
 
@@ -219,6 +230,26 @@ export default function IngredientList({ lines, factor, onProducts }) {
               <p className="font-serif text-[26px] sm:text-[30px] leading-tight">{money(summary.buy)}</p>
             </div>
           </div>
+          {groupSums.length > 1 && (
+            <div className="mt-4 rounded-lg border border-line bg-card divide-y divide-line">
+              <p className="px-3 py-2 text-[13px] text-muted">{t('cost.byGroup')}</p>
+              {groupSums.map((x) => {
+                const off = have.has(x.g)
+                const [main] = x.name ? enFirst(x.name, lang) : [t('cost.ungrouped')]
+                return (
+                  <label key={x.g} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-3 py-2.5 cursor-pointer">
+                    <input type="checkbox" checked={off} onChange={() => toggleHave(x.g)} className="w-4 h-4 accent-[var(--color-primary,#C9532F)]" aria-label={t('cost.have')} />
+                    <span className={`min-w-0 truncate text-[15px] ${off ? 'text-muted line-through' : ''}`}>{main}{off && <span className="no-underline ml-2 text-[12px] text-muted">· {t('cost.have')}</span>}</span>
+                    <span className={`text-right tabular-nums text-[14px] leading-tight ${off ? 'text-muted' : ''}`}>
+                      <span className="block">≈ {money(x.used)}</span>
+                      <span className="block text-[12px] text-muted">{t('cost.buyShort')} {money(x.buy)}</span>
+                    </span>
+                  </label>
+                )
+              })}
+              <p className="px-3 py-2 text-[12px] text-muted">{t('cost.haveHint')}</p>
+            </div>
+          )}
           <p className="mt-2 text-[12px] text-muted leading-relaxed">
             {t('cost.how')}
             {summary.unknown > 0 && <> {t('cost.unknown').replace('{n}', String(summary.unknown))}</>}
