@@ -53,9 +53,15 @@ function AccountMenu() {
   const name = me?.display_name || user.user_metadata?.full_name || user.email
   return (
     <div className="relative" ref={ref}>
-      <button className="flex items-center gap-2 min-h-11" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)} title={name}>
-        <Avatar user={me || { id: user.id }} size={36} />
-      </button>
+      <div className="flex items-center">
+        {/* 点头像直接进「我的主页」；旁边的小箭头打开菜单（设置 / 后台 / 退出） */}
+        <Link to={`/u/${me?.handle || user.id}`} className="flex items-center min-h-11" title={`${name} · ${t('pf.me')}`} aria-label={t('pf.me')}>
+          <Avatar user={me || { id: user.id }} size={36} />
+        </Link>
+        <button className="min-h-11 min-w-8 grid place-items-center text-muted hover:text-ink" aria-haspopup="menu" aria-expanded={open} aria-label="Menu" onClick={() => setOpen(!open)}>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="m6 9 6 6 6-6" /></svg>
+        </button>
+      </div>
       {open && (
         <div role="menu" className="absolute right-0 mt-1 w-56 card shadow-lg py-1 z-50">
           <p className="px-4 py-2 text-sm text-muted truncate">{user.email}</p>
