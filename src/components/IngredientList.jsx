@@ -239,7 +239,7 @@ export default function IngredientList({ lines, factor, onProducts }) {
                 return (
                   <label key={x.g} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-3 py-2.5 cursor-pointer">
                     <input type="checkbox" checked={off} onChange={() => toggleHave(x.g)} className="w-4 h-4 accent-[var(--color-primary,#C9532F)]" aria-label={t('cost.have')} />
-                    <span className={`min-w-0 truncate text-[15px] ${off ? 'text-muted line-through' : ''}`}>{main}{off && <span className="no-underline ml-2 text-[12px] text-muted">· {t('cost.have')}</span>}</span>
+                    <span className="min-w-0 truncate text-[15px]"><span className={off ? 'text-muted line-through' : ''}>{main}</span>{off && <span className="ml-2 text-[12px] text-muted">· {t('cost.have')}</span>}</span>
                     <span className={`text-right tabular-nums text-[14px] leading-tight ${off ? 'text-muted' : ''}`}>
                       <span className="block">≈ {money(x.used)}</span>
                       <span className="block text-[12px] text-muted">{t('cost.buyShort')} {money(x.buy)}</span>
