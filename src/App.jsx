@@ -65,6 +65,7 @@ function Shell() {
         <Route path="/products" element={<Products />} />
         <Route path="/products/top/:id" element={<ThemeRanking />} />
         <Route path="/products/map/:domain" element={<ProductMap />} />
+        <Route path="/library" element={<ProductMap domain="food" view="list" backTo="/" />} />
         <Route path="/products/c/:slug" element={<RankDetail />} />
         <Route path="/products/:id/edit" element={<ProductEditor />} />
         <Route path="/products/:id" element={<ProductDetail />} />

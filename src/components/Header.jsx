@@ -77,6 +77,7 @@ export default function Header() {
     { to: '/', label: t('nav.home') },
     { to: '/mission', label: t('mission.nav') },
     { to: '/recipes', label: t('nav.recipes') },
+    { to: '/library', label: t('nav.library') },
     { to: '/products', label: t('nav.products') },
     { to: '/shelf', label: t('nav.shelf') },
     ...(isAdmin ? [{ to: '/admin', label: t('nav.admin') }] : []),

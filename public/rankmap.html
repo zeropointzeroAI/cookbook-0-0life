@@ -1305,7 +1305,7 @@ addEventListener('resize', () => {
 })
 
 // ===== 视图切换：泡泡 / 金字塔 / 清单（用同一份分类数据） =====
-let view = 'bubbles'
+let view = QS.get('view') === 'list' ? 'list' : 'bubbles' // ?view=list：默认清单模式（侧边栏「食材库」）
 const altEl = document.getElementById('alt')
 const leaves = (g) => g.kids.flatMap(k => k[3] ? k[3].map(x => ({ item: x, sub: k })) : [{ item: k, sub: null }])
 function cardFor(ev, g, sub, item) {
