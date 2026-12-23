@@ -16,6 +16,7 @@ export const RECIPE_RULES = `规则（必须照做）：
 - 用量尽量用 g / ml。
 - 步骤里提到食材时，把用量写在食材前面，例如「把 20 g 干海带放进 500 ml 清水里」。
 - 食材名只写食材本身，做法和备注放在括号里，例如「洋葱（切丁）」。
+- 有几种食材都可以用时，用「 / 」（前后各一个空格）隔开，中文、英文、韩文都一样，不要写「或」「or」「또는」。例如 zh「切达芝士 / 马苏里拉芝士」、en「cheddar / mozzarella」、ko「체다 치즈 / 모차렐라 치즈」；三种语言的顺序要一致。
 - categories 从这些里选：chinese, korean, mexican, western, italian, snack, kid-diy。
 - tags 只填一个用餐场景：breakfast / main / snack / drink（饮食标签网站会自动识别，不用填）。
 - 只输出一段 JSON，不要任何解释。`

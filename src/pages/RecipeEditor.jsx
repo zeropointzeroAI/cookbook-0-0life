@@ -299,7 +299,15 @@ export default function RecipeEditor() {
       if (dErr) throw dErr
       // 认不出来的食材 → 自动建进食材表（待整理），不影响保存
       if (ingIndex) {
-        const unknown = cleanIngs.filter((x) => !x.group && !lineIngredientIds({ name: tri(x.name) }, ingIndex).length).map((x) => ({ name: tri(x.name) }))
+        // 「A / B」可替换的食材拆开，各自判断、各自建页
+        const SEP = /\s+\/\s+|\s*／\s*/
+        const alts = cleanIngs.filter((x) => !x.group).flatMap((x) => {
+          const n = tri(x.name)
+          const parts = Object.fromEntries(['zh', 'en', 'ko'].map((l) => [l, String(n[l] || '').split(SEP).map((v) => v.trim()).filter(Boolean)]))
+          const len = Math.max(1, ...Object.values(parts).map((a) => a.length))
+          return Array.from({ length: len }, (_, k) => ({ name: Object.fromEntries(['zh', 'en', 'ko'].map((l) => [l, parts[l].length === len ? parts[l][k] : len === 1 ? (parts[l][0] || '') : ''])) }))
+        })
+        const unknown = alts.filter((x) => !lineIngredientIds(x, ingIndex).length)
         if (unknown.length) { try { if (await addNewIngredients(unknown, itemId)) resetIngredientIndex() } catch { /* ignore */ } }
       }
       // 「0糖0添加」现在用标签表示，分类跟着标签同步（使命页等还在用这个分类）
