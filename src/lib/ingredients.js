@@ -67,6 +67,14 @@ export function segment(text, index) {
   if (!text || !index?.list?.length) return [{ text }]
   const low = text.toLowerCase()
   const taken = new Array(text.length).fill(false)
+  // 括号里的说明（如「instead of sugar」「切丁」）不认食材：先把括号里的位置标成已占用
+  let depth = 0
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i]
+    if (c === '(' || c === '（') depth++
+    if (depth > 0) taken[i] = true
+    if ((c === ')' || c === '）') && depth > 0) depth--
+  }
   const hits = []
   for (const k of index.list) {
     let from = 0
