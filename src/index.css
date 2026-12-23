@@ -62,6 +62,9 @@ body { margin: 0; font-family: var(--font-sans); -webkit-font-smoothing: antiali
   .no-print { display: none !important; }
   .plan-page .plan-day { break-inside: avoid; box-shadow: none !important; }
   .plan-page .plan-shopping { break-before: page; }
+  body.print-list > *:not(#list-print) { display: none !important; }
+  body.print-list #list-print { position: static !important; background: none !important; padding: 0 !important; display: block !important; }
+  body.print-list .list-sheet { background: #fff !important; max-height: none !important; overflow: visible !important; box-shadow: none !important; border-radius: 0 !important; max-width: none !important; padding: 12mm; }
   main:has(.plan-page) { padding: 10mm !important; max-width: none !important; }
 }
 

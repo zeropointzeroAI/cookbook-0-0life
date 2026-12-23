@@ -486,3 +486,17 @@ export async function setPlanCheck(key, on) {
   if (on) await supabase.from('plan_checks').upsert({ key }, { onConflict: 'user_id,key' })
   else await supabase.from('plan_checks').delete().eq('key', key)
 }
+
+// —— 保存的购物清单（0017）——
+export async function listShoppingLists() {
+  const { data, error } = await supabase.from('shopping_lists').select('*').order('created_at', { ascending: false }).limit(50)
+  if (error) throw error
+  return data || []
+}
+export async function saveShoppingList(row) {
+  const { data, error } = await supabase.from('shopping_lists').insert(row).select().single()
+  if (error) throw error
+  return data
+}
+export const updateShoppingList = (id, patch) => run(supabase.from('shopping_lists').update(patch).eq('id', id))
+export const deleteShoppingList = (id) => run(supabase.from('shopping_lists').delete().eq('id', id))
