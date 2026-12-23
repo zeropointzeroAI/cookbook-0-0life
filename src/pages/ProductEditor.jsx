@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase.js'
 import { useAuth } from '../lib/auth.jsx'
 import { useI18n, LANGS } from '../lib/i18n.jsx'
-import { getItem, listCategories, uploadImage, imgUrl, imgFromPaste } from '../lib/api.js'
+import { getItem, listCategories, uploadImage, imgUrl, imgFromPaste, isCoupangBanner, BANNER_WARN } from '../lib/api.js'
 import { platformOf } from '../lib/ingredients.js'
 import { TrashIcon, PlusIcon } from '../components/Icons.jsx'
 
@@ -129,6 +129,7 @@ export default function ProductEditor() {
             </div>
           </div>
           <input className="input text-sm" value={cover.startsWith('http') ? cover : ''} placeholder={t('pe.imageUrl')} onChange={(e) => setCover(imgFromPaste(e.target.value))} />
+          {isCoupangBanner(cover) && <p className="text-[14px] text-[#8E3F22]">{BANNER_WARN}</p>}
         </div>
 
         <div className="grid sm:grid-cols-2 gap-4">

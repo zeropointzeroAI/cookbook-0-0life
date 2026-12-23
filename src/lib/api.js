@@ -306,9 +306,13 @@ export async function getNodeSlugForIngredient(id) {
   return rows[0]?.slug ?? null
 }
 
-// 图片框里贴进 Coupang「블로그용 태그」或任何带 <img src="…"> 的代码时，自动取出图片网址
+// 图片框里贴进带 <img src="…"> 的代码时，自动取出图片网址
+// 注意：Coupang「블로그용 태그」里的是整张卡片图（带 logo 和按钮），不适合当产品图 → isCoupangBanner 提醒
 export function imgFromPaste(v) {
   const s = String(v || '').trim()
   const m = s.match(/<img[^>]+src=["']([^"']+)["']/i)
   return (m ? m[1] : s).replace(/^\/\//, 'https://')
 }
+
+export const isCoupangBanner = (u) => /coupangcdn\.com\/image\/affiliate\/banner\//i.test(String(u || ''))
+export const BANNER_WARN = '这是 Coupang 整张卡片图（带 logo 和按钮），不适合当产品图。请在 Coupang 商品页的大图上点右键 →「复制图片地址」，再贴到这里。'
