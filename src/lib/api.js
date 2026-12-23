@@ -35,8 +35,50 @@ export async function listItems({ type, featured, category, limit = 60, drafts =
   q = q.order('featured', { ascending: false }).order('published_at', { ascending: false, nullsFirst: true }).order('created_at', { ascending: false }).limit(limit)
   if (type) q = q.eq('type', type)
   if (featured) q = q.eq('featured', true)
-  const rows = (await run(q)).map(normalize)
+  let rows = (await run(q)).map(normalize)
+  // 公开列表只显示标题三种语言都齐的（缺语言的先隐藏，进管理页「待整理」）；管理员（drafts）看全部
+  if (!drafts) rows = rows.filter(titleComplete)
   return category ? rows.filter((r) => r.categories.some((c) => c.slug === category)) : rows
+}
+
+const LANG3 = ['zh', 'en', 'ko']
+const full = (o) => LANG3.every((l) => String(o?.[l] ?? '').trim())
+export const titleComplete = (item) => full(item.title)
+export const missingLangs = (o) => LANG3.filter((l) => !String(o?.[l] ?? '').trim())
+
+// 管理页「待整理」：所有菜谱 / 产品（含草稿）+ 菜谱的食材和步骤
+export async function listForReview() {
+  const rows = await run(supabase.from('items').select('id, type, status, title, summary, cover_url, author, created_at, recipe_details(ingredients, steps)').order('created_at', { ascending: false }).limit(1000))
+  return rows.map((r) => ({ ...r, recipe: Array.isArray(r.recipe_details) ? r.recipe_details[0] : r.recipe_details }))
+}
+export async function listAllNodes() {
+  return run(supabase.from('ranking_nodes').select('id, parent_id, domain, slug, name, icon, image_url, ingredient_id').order('position'))
+}
+export async function listAllIngredients() {
+  const r = await supabase.from('ingredients').select('id, name_key, name, aliases, allergens, image_url, merged_into')
+  if (!r.error) return r.data
+  return run(supabase.from('ingredients').select('id, name_key, name, image_url, merged_into'))
+}
+export async function deleteIngredient(id) {
+  const { error } = await supabase.from('ingredients').delete().eq('id', id)
+  if (error) throw error
+}
+// 批量导入食材：按 name_key 新增或更新；可选挂到分类树下面（同时建一个分类节点）
+export async function upsertIngredients(list) {
+  const out = []
+  for (const x of list) {
+    const row = { name_key: x.name_key, name: x.name, aliases: x.aliases ?? [], allergens: x.allergens ?? [] }
+    if (x.description) row.description = x.description
+    const ing = await run(supabase.from('ingredients').upsert(row, { onConflict: 'name_key' }).select('id').single())
+    if (x.parent) {
+      const slug = `${x.parent.slug}-${x.name_key.replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}`
+      const exists = await run(supabase.from('ranking_nodes').select('id').eq('slug', slug).maybeSingle())
+      if (!exists) await run(supabase.from('ranking_nodes').insert({ parent_id: x.parent.id, domain: x.parent.domain, slug, name: x.name, ingredient_id: ing.id, position: 999, blurb: x.blurb ?? {} }))
+      else await run(supabase.from('ranking_nodes').update({ ingredient_id: ing.id }).eq('id', exists.id))
+    }
+    out.push(ing.id)
+  }
+  return out
 }
 
 export async function getItem(id) {
@@ -154,8 +196,21 @@ export async function getRankNode(slug) {
     if (!n) break
     path.unshift(n); p = n.parent_id
   }
-  const children = await run(supabase.from('ranking_nodes').select('id, slug, name, icon, ingredient_id').eq('parent_id', node.id).order('position'))
-  return { node, path, children }
+  const children = await run(supabase.from('ranking_nodes').select('id, slug, name, icon, image_url, ingredient_id').eq('parent_id', node.id).order('position'))
+  // 再往下一层（子类别页：按颜色 / 小类分组显示食材）
+  const grand = children.length
+    ? await run(supabase.from('ranking_nodes').select('id, parent_id, slug, name, icon, image_url, ingredient_id').in('parent_id', children.map((c) => c.id)).order('position'))
+    : []
+  // 这个节点（和它下面的食材）出现在哪些主题榜单里
+  const ids = [node.id, ...children.map((c) => c.id), ...grand.map((g) => g.id)]
+  let rankings = []
+  try {
+    const rows = await run(supabase.from('ranking_topics').select('rank, node_id, ranking:rankings(id, title, is_hidden)').in('node_id', ids))
+    const seen = new Map()
+    for (const r of rows) if (r.ranking && !r.ranking.is_hidden && !seen.has(r.ranking.id)) seen.set(r.ranking.id, { ...r.ranking, rank: r.node_id === node.id ? r.rank : null })
+    rankings = [...seen.values()]
+  } catch { rankings = [] }
+  return { node, path, children, grand, rankings }
 }
 
 // 用到这些名字（英 / 中 / 韩）的已发布菜谱

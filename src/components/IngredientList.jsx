@@ -107,11 +107,11 @@ function CostNote({ c, money, t }) {
   return <span className="text-[12px] text-muted whitespace-nowrap tabular-nums">{t('cost.row').replace('{v}', money(c.cost))}{c.packs > 1 ? ` · ×${c.packs}` : ''}</span>
 }
 
-// 一段名称：只有食材词是可点的下划线按钮
-function Name({ parts, onPick }) {
+// 一段名称：只有食材词有下划线；点一下在新标签页打开这个食材的详情页（菜谱页留着）
+function Name({ parts }) {
   return parts.map((p, i) => p.id
-    ? <button key={i} type="button" className="text-left underline decoration-dotted decoration-[1.5px] decoration-ink/60 underline-offset-[5px] bg-primary/[0.07] rounded-sm px-0.5 -mx-0.5 hover:decoration-primary hover:text-primary"
-        onClick={(e) => onPick(p.id, e.currentTarget)}>{p.text}</button>
+    ? <a key={i} href={`${import.meta.env.BASE_URL}#/ingredients/${p.id}`} target="_blank" rel="noopener"
+        className="underline decoration-dotted decoration-[1.5px] decoration-ink/60 underline-offset-[5px] hover:decoration-primary hover:text-primary">{p.text}</a>
     : <span key={i}>{p.text}</span>)
 }
 

@@ -1,4 +1,4 @@
-// 按用料自动建议饮食标签（只是建议，作者确认后才打上）
+// 按食材自动识别饮食标签（保存时自动打上，不用人工选）
 // 只看「有没有」：没有蛋 → #无蛋；没有奶 → #无奶；没有肉/鱼/海鲜 → #素食；三样都没有、也没有蜂蜜 → #纯素；没有坚果 → #无坚果
 // 无麸质不自动建议：酱油、燕麦、调味料里常藏着麸质，容易标错。
 const words = (list, g = '') => new RegExp(list.join('|'), 'i' + g)
@@ -15,8 +15,8 @@ const EGG = words(['\\beggs?\\b', 'egg yolk', 'mayonnaise', '蛋', '鸡蛋', '�
 const DAIRY = words(['\\bmilk\\b', 'butter', 'cheese', 'yog(?:h)?urt', 'cream', 'kefir', 'ghee', 'parmesan', 'mozzarella', 'whey',
   '牛奶', '奶', '黄油', '奶酪', '芝士', '酸奶', '奶油', '乳', '우유', '버터', '치즈', '요거트', '요구르트', '크림', '케피어', '연유'])
 const MEAT = words(['beef', 'pork', 'chicken', 'lamb', 'mutton', 'duck', 'turkey', 'bacon', 'ham\\b', 'sausage', 'mince', 'fish', 'salmon', 'tuna', 'anchov', 'shrimp', 'prawn', 'crab', 'squid', 'octopus', 'clam', 'mussel', 'oyster', 'fish sauce', 'gelatin',
-  '牛肉', '猪肉', '鸡', '羊肉', '鸭', '培根', '火腿', '香肠', '肉', '鱼', '三文鱼', '金枪鱼', '虾', '蟹', '鱿鱼', '章鱼', '蛤', '贝', '蚝', '鱼露', '明胶',
-  '소고기', '돼지', '닭', '양고기', '오리', '베이컨', '햄', '소시지', '고기', '생선', '연어', '참치', '멸치', '새우', '게', '오징어', '문어', '조개', '홍합', '굴', '액젓'])
+  '牛肉', '猪肉', '鸡(?!蛋)', '羊肉', '鸭', '培根', '火腿', '香肠', '肉', '鱼', '三文鱼', '金枪鱼', '虾', '蟹', '鱿鱼', '章鱼', '蛤', '贝', '蚝', '鱼露', '明胶',
+  '소고기', '돼지', '닭', '양고기', '오리', '베이컨', '햄', '소시지', '고기', '생선', '연어', '참치', '멸치', '새우', '꽃게', '게살', '오징어', '문어', '조개', '홍합', '굴', '액젓'])
 const HONEY = words(['honey(?!dew)', '蜂蜜', '꿀'])
 const NUT = words(['almond', 'peanut', 'hazelnut', 'walnut', 'cashew', 'pecan', 'pistachio', 'macadamia', 'brazil nut', 'pine nut', '\\bnuts?\\b',
   '杏仁', '花生', '榛子', '核桃', '腰果', '碧根果', '开心果', '夏威夷果', '松子', '坚果', '아몬드', '땅콩', '헤이즐넛', '호두', '캐슈', '피칸', '피스타치오', '마카다미아', '잣', '견과'])
@@ -27,18 +27,36 @@ const text = (line) => {
   return typeof n === 'string' ? n : [n?.en, n?.zh, n?.ko].filter(Boolean).join(' / ')
 }
 
-// 返回建议的 slug 列表
-export function suggestDietTags(lines) {
+// 返回饮食标签 slug 列表（自动识别，不用人工选）
+// 两种依据一起用：① 关键词；② 认出的食材在食材库里标的过敏原（0011 之后才有，更准）
+// index 可选：传入 loadIngredientIndex() 的结果；lineIds 是每一行认出的食材 id
+export function suggestDietTags(lines, index, lineIds) {
   const items = (lines || []).map(text).filter(Boolean)
   if (!items.length) return []
   const has = (re, strip) => items.some((s) => re.test(strip ? s.replace(PLANT_DAIRY, ' ') : s))
-  const egg = has(EGG), dairy = has(DAIRY, true), meat = has(MEAT), honey = has(HONEY), nut = has(NUT)
+  const al = new Set()
+  let allMatched = !!index
+  if (index && lineIds) {
+    const real = (lines || []).filter((l) => !(l && typeof l === 'object' && l.group))
+    real.forEach((_, k) => {
+      const ids = lineIds[k] || []
+      if (!ids.length) allMatched = false
+      for (const id of ids) for (const a of index.byId.get(id)?.allergens ?? []) al.add(a)
+    })
+  } else allMatched = false
+  const egg = has(EGG) || al.has('egg')
+  const dairy = has(DAIRY, true) || al.has('dairy')
+  const meat = has(MEAT) || al.has('meat') || al.has('fish') || al.has('shellfish')
+  const honey = has(HONEY) || al.has('honey')
+  const nut = has(NUT) || al.has('nuts') || al.has('peanut')
   const out = []
   if (!meat) out.push('vegetarian')
   if (!meat && !egg && !dairy && !honey) out.push('vegan')
   if (!egg) out.push('egg-free')
   if (!dairy) out.push('dairy-free')
   if (!nut) out.push('nut-free')
+  // 无麸质：只有每一行都认出了食材、而且都没标麸质时才打（酱油、燕麦常藏麸质）
+  if (allMatched && !al.has('gluten')) out.push('gluten-free')
   return out
 }
 
