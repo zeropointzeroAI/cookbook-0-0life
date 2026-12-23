@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { useLocation } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import HeroEditor from '../components/HeroEditor.jsx'
 import RankingEditor from '../components/RankingEditor.jsx'
 import CategoryEditor from '../components/CategoryEditor.jsx'
@@ -23,7 +23,12 @@ export default function Admin() {
   const [email, setEmail] = useState('')
   const [busy, setBusy] = useState(false)
   const loc = useLocation()
-  useEffect(() => { if (loc.hash && ready) setTimeout(() => document.getElementById(loc.hash.slice(1))?.scrollIntoView({ behavior: 'smooth' }), 300) }, [loc.hash, ready])
+  const nav = useNavigate()
+  // 分页切换：网址里的 #review / #ingredients … 决定显示哪一页（旧的 #categories 归到排行榜页）
+  const TABS = ['review', 'ingredients', 'messages', 'hero', 'products', 'rankings', 'members']
+  const h = loc.hash.slice(1)
+  const tab = TABS.includes(h) ? h : h === 'categories' ? 'rankings' : 'review'
+  useEffect(() => { window.scrollTo({ top: 0 }) }, [tab])
 
   const load = useCallback(async () => {
     const { data, error } = await supabase.rpc('admin_list_members')
@@ -50,50 +55,57 @@ export default function Admin() {
   return (
     <main className="max-w-5xl mx-auto px-4 sm:px-8 py-10 sm:py-16">
       <h1 className="font-serif text-4xl sm:text-5xl">{t('admin.title')}</h1>
-      <nav className="mt-6 flex flex-wrap gap-x-6 gap-y-2 border-b border-line text-[15px]" aria-label="admin">
-        {[['review', '待整理'], ['ingredients', '批量导入食材'], ['messages', t('admin.contact')], ['hero', t('admin.hero')], ['products', t('admin.products')], ['rankings', t('admin.rankings')]].map(([id, label]) => (
-          <a key={id} href={`#/admin#${id}`} onClick={(e) => { e.preventDefault(); document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' }) }} className="py-3 text-muted hover:text-ink">{label}</a>
+      <nav className="mt-6 flex gap-x-1 overflow-x-auto border-b border-line text-[15px] -mx-4 px-4 sm:mx-0 sm:px-0" aria-label="admin" role="tablist">
+        {[['review', '待整理'], ['ingredients', '批量导入食材'], ['messages', t('admin.contact')], ['hero', t('admin.hero')], ['products', t('admin.products')], ['rankings', t('admin.rankings')], ['members', t('admin.members')]].map(([id, label]) => (
+          <a key={id} role="tab" aria-selected={tab === id} href={`#/admin#${id}`} onClick={(e) => { e.preventDefault(); nav(`/admin#${id}`, { replace: true }) }}
+            className={`shrink-0 px-3 py-3 -mb-px border-b-2 whitespace-nowrap ${tab === id ? 'border-primary text-ink font-medium' : 'border-transparent text-muted hover:text-ink'}`}>{label}</a>
         ))}
       </nav>
 
-      <section id="review" className="mt-10 scroll-mt-32">
-        <h2 className="font-serif text-2xl">待整理</h2>
+      {tab === 'review' && (
+      <section id="review" className="mt-8">
         <ReviewQueue />
       </section>
+      )}
 
-      <section id="ingredients" className="mt-14 scroll-mt-32">
-        <h2 className="font-serif text-2xl">批量导入食材</h2>
+      {tab === 'ingredients' && (
+      <section id="ingredients" className="mt-8">
         <IngredientImporter />
       </section>
+      )}
 
-      <section id="messages" className="mt-14 scroll-mt-32">
-        <h2 className="font-serif text-2xl">{t('admin.contact')}</h2>
+      {tab === 'messages' && (
+      <section id="messages" className="mt-8">
         <ContactInbox />
       </section>
+      )}
 
-      <section id="hero" className="mt-14 scroll-mt-32">
-        <h2 className="font-serif text-2xl">{t('admin.hero')}</h2>
+      {tab === 'hero' && (
+      <section id="hero" className="mt-8">
         <HeroEditor />
       </section>
+      )}
 
-      <section id="products" className="mt-14 scroll-mt-32">
+      {tab === 'products' && (
+      <section id="products" className="mt-8">
         <h2 className="font-serif text-2xl">{t('admin.importProducts')}</h2>
         <ProductImporter onDone={() => setProductsKey((k) => k + 1)} />
         <h2 className="font-serif text-2xl mt-10">{t('admin.products')}</h2>
         <ProductManager reloadKey={productsKey} />
       </section>
+      )}
 
-      <section id="categories" className="mt-14 scroll-mt-32">
-        <h2 className="font-serif text-2xl">{t('admin.categories')}</h2>
-        <CategoryEditor />
-      </section>
-
-      <section id="rankings" className="mt-14 scroll-mt-32">
+      {tab === 'rankings' && (
+      <section id="rankings" className="mt-8">
         <h2 className="font-serif text-2xl">{t('admin.rankings')}</h2>
         <RankingEditor />
+        <h2 id="categories" className="font-serif text-2xl mt-14">{t('admin.categories')}</h2>
+        <CategoryEditor />
       </section>
+      )}
 
-      <section className="mt-14">
+      {tab === 'members' && (<>
+      <section className="mt-8">
         <h2 className="font-serif text-2xl">{t('admin.grantTitle')}</h2>
         {isSuper ? (
           <form className="mt-4 card p-5 grid gap-3 sm:grid-cols-[1fr_auto] items-start" onSubmit={(e) => { e.preventDefault(); run('grant_admin', { target_email: email.trim() }) }}>
@@ -129,6 +141,7 @@ export default function Admin() {
           </ul>
         )}
       </section>
+      </>)}
     </main>
   )
 }
