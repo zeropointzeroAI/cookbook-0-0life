@@ -73,7 +73,7 @@ export async function upsertIngredients(list) {
     if (x.parent) {
       const slug = `${x.parent.slug}-${x.name_key.replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}`
       const exists = await run(supabase.from('ranking_nodes').select('id').eq('slug', slug).maybeSingle())
-      if (!exists) await run(supabase.from('ranking_nodes').insert({ parent_id: x.parent.id, domain: x.parent.domain, slug, name: x.name, ingredient_id: ing.id, position: 999, blurb: x.blurb ?? {} }))
+      if (!exists) await run(supabase.from('ranking_nodes').insert({ parent_id: x.parent.id, domain: x.parent.domain, slug, name: x.name, ingredient_id: ing.id, position: 999, blurb: x.blurb ?? {}, ...(x.tips ? { tips: x.tips } : {}) }))
       else await run(supabase.from('ranking_nodes').update({ ingredient_id: ing.id }).eq('id', exists.id))
     }
     out.push(ing.id)

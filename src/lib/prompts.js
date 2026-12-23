@@ -50,6 +50,32 @@ ${JSON.stringify(current, null, 1)}`
 }
 
 // 批量导入食材：给一串食材名（或一个主题），AI 返回每个食材的三语名、别名、类别、过敏原、简介
+// 食材页的写法规则（简介 + 怎么用 / 怎么挑 / 怎么保存），两个提示词共用
+export const TIP_STYLE = `写法规则（照「牛肉」这一页的格式写）：
+- blurb（简介）：只写 1–2 句，说它是什么、营养亮点。不要在简介里列做法。
+- tips.use（怎么用）：按做法推荐用法或部位，3–8 条。
+- tips.choose（怎么挑）：怎么判断新鲜、好坏、等级，2–5 条。
+- tips.store（怎么保存）：冷藏、冷冻、解冻、开封后，2–5 条。
+- 每条单独一行（用 \\n 分行），每条开头是加粗的小标题：
+  中文：**清炖 / 煲汤：**推荐牛腩、牛腱子……（冒号用全角「：」，放在加粗里面）
+  英文：**Clear Soup / Simmering:** Brisket, Shank……（小标题每个单词首字母大写）
+  韩文：**맑은 탕 / 국거리:** 양지, 사태……
+- 小标题后面先给推荐，再用一句话说原因。
+- 三种语言意思一致，自然口语，不要直译腔。
+- 不适用的块（比如盐不用挑）就留空字符串，网站会自动不显示。
+- 不推荐任何含糖或含添加剂的吃法；需要甜味写阿洛酮糖（en: allulose，ko: 알룰로스）；酱油写酿造酱油（en: brewed soy sauce，ko: 양조간장）。
+- 不写夸大的功效（不说“治疗”“排毒”等）。
+
+示例（牛肉，节选）：
+{"zh": "优质蛋白、铁和锌的好来源。不同部位肉质差别很大，选对部位，做法就成功了一半。",
+ "en": "A great source of quality protein, iron and zinc. Different cuts vary hugely, so picking the right cut is half the recipe.",
+ "ko": "양질의 단백질과 철분, 아연이 풍부해요. 부위마다 육질이 크게 달라서, 부위만 잘 골라도 요리의 절반은 성공이에요.",
+ "use": {"zh": "**清炖 / 煲汤：**推荐牛腩、牛腱子、牛尾。富含胶质，越炖越软糯，汤头浓郁。\\n**快炒 / 滑炒：**推荐牛里脊、牛上脑。纤维细腻几乎无筋，大火快炒不易老。",
+         "en": "**Clear Soup / Simmering:** Brisket, Shank, Oxtail. Rich in collagen, they turn tender and make a deep broth.\\n**Stir-Frying:** Tenderloin, Chuck Eye Roll. Fine-grained and nearly tendon-free, they stay tender over high heat.",
+         "ko": "**맑은 탕 / 국거리:** 양지, 사태, 소꼬리. 콜라겐이 풍부해 오래 끓일수록 부드럽고 국물이 진해요.\\n**볶음 요리:** 안심, 목심. 결이 곱고 힘줄이 거의 없어 센 불에 볶아도 질기지 않아요."},
+ "choose": {"zh": "**颜色：**鲜红或樱桃红、有光泽；发暗发褐、有黏液的不要。", "en": "**Colour:** Bright to cherry red with a sheen; skip dull brown or slimy meat.", "ko": "**색:** 선홍색이나 체리빛으로 윤기가 있어야 해요. 거무스름하거나 끈적이면 피하세요."},
+ "store": {"zh": "**冷冻：**按一次的用量分装，挤出空气密封，写上日期；−18℃ 可存 3–6 个月。", "en": "**Freezer:** Portion into single-meal bags, press out the air, seal and date; keeps 3–6 months at −18°C.", "ko": "**냉동:** 한 번 먹을 양씩 나눠 공기를 빼고 밀봉해 날짜를 적어 두세요. −18℃에서 3–6개월 보관할 수 있어요."}}`
+
 export function ingredientPrompt(names, theme, categories) {
   const what = names.trim()
     ? `食材清单：${names.trim()}`
@@ -65,14 +91,17 @@ ${what}
     "aliases": ["unsweetened almond milk", "杏仁乳", "아몬드밀크"],   // 其他常见叫法，三种语言都可以
     "category": "food-dairy",            // 从下面的类别里选一个最合适的
     "allergens": ["nuts"],               // 从 egg, dairy, nuts, peanut, gluten, soy, fish, shellfish, meat, honey, sesame 里选，没有就填 []
-    "blurb": {"zh": "一句话简介", "en": "", "ko": ""}
+    "blurb": {"zh": "", "en": "", "ko": ""},
+    "tips": {"use": {"zh": "", "en": "", "ko": ""}, "choose": {"zh": "", "en": "", "ko": ""}, "store": {"zh": "", "en": "", "ko": ""}}
   }
 ]
 
 规则：
 - 英文名每个单词首字母大写；韩文用韩国超市里常见的叫法。
 - 不要加糖类食材（白糖、红糖、蜂蜜、枫糖浆）；甜味用阿洛酮糖。
-- 简介一句话，说清楚它是什么、怎么吃最好，不要夸张。
+- 注意：输出里不能有 // 注释。
+
+${TIP_STYLE}
 
 可选的类别：
 ${categories.map((c) => `- ${c.slug}：${c.label}`).join('\n')}`
@@ -99,11 +128,8 @@ export function blurbPrompt(node, path = [], leaf = true, current = {}, tips = {
 所在分类：${where || '食材库'}
 ${has ? `现有简介（可以在此基础上改写、补充）：\n${JSON.stringify(current, null, 2)}\n` : ''}${tips.use || tips.choose || tips.store ? `现有「怎么用 / 怎么挑 / 怎么保存」：\n${JSON.stringify(tips, null, 2)}\n` : ''}
 要求：
-- 三种语言都要写：zh（简体中文）、en（英文）、ko（韩文），意思一致，自然口语，不要直译腔。
-- ${leaf ? '简介写 1–2 句：它是什么、营养亮点。\n- 另外单独写三块，每条一行，每条开头用 **加粗小标题**：\n  「怎么用」（use）：按做法推荐用法或部位，格式如「**清炖 / 煲汤**：推荐……，因为……」，2–8 条；\n  「怎么挑」（choose）：怎么判断新鲜、好坏，2–5 条；\n  「怎么保存」（store）：冷藏、冷冻、解冻等，2–5 条。\n  不适用的可以留空字符串。英文的加粗小标题用 Title Case（每个单词首字母大写）。' : '写 1 句话，概括这一类食材怎么吃更健康。'}
-- 每段之间用 \\n 换行；需要强调的词用 **加粗**（每段最多一处）。
-- 不推荐任何含糖或含添加剂的吃法；需要甜味时写阿洛酮糖（en: allulose，ko: 알룰로스）；酱油写酿造酱油（en: brewed soy sauce，ko: 양조간장）。
-- 不写夸大的功效（不说“治疗”“排毒”等）。
+${leaf ? TIP_STYLE : `- 三种语言都要写：zh（简体中文）、en（英文）、ko（韩文），意思一致，自然口语。
+- 写 1 句话，概括这一类食材怎么吃更健康，不写夸大的功效。`}
 - 只输出一段 JSON，不要任何解释：
 ${leaf ? '{"zh": "", "en": "", "ko": "", "use": {"zh": "", "en": "", "ko": ""}, "choose": {"zh": "", "en": "", "ko": ""}, "store": {"zh": "", "en": "", "ko": ""}}' : '{"zh": "", "en": "", "ko": ""}'}`
 }
